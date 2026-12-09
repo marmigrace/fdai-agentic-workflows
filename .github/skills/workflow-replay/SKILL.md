@@ -1,0 +1,2 @@
+# Workflow replay
+Persist transitions and tool results. Replay must be deterministic and must not repeat mutations; use idempotency keys and durable result lookup. Test restart, cancellation, failure recovery, and duplicate execution.
