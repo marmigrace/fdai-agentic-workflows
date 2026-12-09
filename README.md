@@ -1,6 +1,6 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-dark.svg">
-  <img src="assets/readme/hero-light.svg" width="100%" alt="Agentic Workflows, part of the Forward-Deployed AI Lab: durable, auditable IT operations investigations. Proposal, no code yet. A latency alert triggers read-only evidence gathering and one proposed action, which runs once only after a scoped human approval.">
+  <img src="assets/readme/hero-light.svg" width="100%" alt="Agentic Workflows, part of the Forward-Deployed AI Lab: durable, auditable IT operations investigations. A latency alert triggers read-only evidence gathering and one proposed action, which runs once only after a scoped human approval.">
 </picture>
 
 <h1 align="center">Agentic Workflows</h1>
@@ -21,7 +21,9 @@
   <a href="#part-of-the-forward-deployed-ai-lab">The lab</a>
 </p>
 
-**IT operations investigations that survive a restart, keep every piece of evidence, and never write without a human yes.**
+**Agents that investigate fast, and never touch production without a human yes.**
+
+*Where it's heading:* durable, auditable agent workflows that an operations team could actually let near production.
 
 > **Status:** architecture and contract proposal; nothing is implemented yet. Target organisation `forward-deployed-ai-lab`; current owner `marmigrace`. Everything below is the plan, not a result.
 
@@ -123,4 +125,4 @@ Nine small, honest projects that show how AI gets deployed inside an enterprise:
 
 ---
 
-<p align="center"><sub>Built by <a href="https://github.com/marmigrace">Marmi</a>: AI does the heavy lifting, plain code says pass or fail, and a person signs off.</sub></p>
+<p align="center"><a href="https://github.com/marmigrace"><img src="assets/readme/avatar.png" width="64" height="64" alt="Marmi's avatar"></a><br><sub>Built by <a href="https://github.com/marmigrace">Marmi</a>: AI does the heavy lifting, plain code says pass or fail, and a person signs off.</sub></p>
