@@ -1,0 +1,2 @@
+# ADR 0001: Language and orchestration
+Status: Proposed. Choose Python 3.12, FastAPI, Pydantic and LangGraph; keep domain logic framework-independent. TypeScript/Next.js is UI-only. Alternative: custom orchestration; rejected for durable graph/checkpoint capability, subject to review.

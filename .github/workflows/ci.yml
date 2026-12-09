@@ -1,0 +1,9 @@
+name: CI
+on: [push, pull_request]
+permissions: {contents: read}
+jobs:
+  proposal-artifacts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: test -s README.md && test -s docs/architecture/solution-overview.md && test -s contracts/openapi.yaml && test -s contracts/tool-result.schema.json

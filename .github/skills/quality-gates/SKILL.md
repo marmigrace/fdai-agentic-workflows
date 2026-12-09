@@ -1,0 +1,2 @@
+# Quality gates skill
+Run focused checks plus affected gates. For workflow changes test restart, replay, idempotency, explicit failures, limits, and that unapproved writes are impossible. Record evaluation configuration; do not fabricate results.

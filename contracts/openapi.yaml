@@ -1,0 +1,15 @@
+openapi: 3.1.0
+info: {title: fdai-agentic-workflows API, version: 0.1.0, description: Proposed contract}
+paths:
+  /v1/runs:
+    post: {summary: Start investigation, responses: {'202': {description: Accepted}}}
+  /v1/runs/{run_id}:
+    get: {summary: Get run state, parameters: [{name: run_id, in: path, required: true, schema: {type: string}}], responses: {'200': {description: Run state}}}
+  /v1/runs/{run_id}/events:
+    get: {summary: List durable run events, responses: {'200': {description: Events}}}
+  /v1/runs/{run_id}/approvals:
+    post: {summary: Record scoped approval, responses: {'201': {description: Approval recorded}}}
+  /v1/runs/{run_id}/cancel:
+    post: {summary: Cancel run, responses: {'202': {description: Cancellation requested}}}
+  /v1/runs/{run_id}/report:
+    get: {summary: Get evidence-linked report, responses: {'200': {description: Report}}}

@@ -1,0 +1,2 @@
+# ADR 0005: API and tool contracts
+Status: Proposed. Publish OpenAPI 3.1 and JSON Schema/Pydantic contracts. Tool results include status, evidence_id, source, observed_at, data, and error. Mutating tool contract requires approval ID, approver, idempotency key, expiry, action, and scope.

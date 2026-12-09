@@ -1,0 +1,2 @@
+# ADR 0004: Observability
+Status: Proposed. Use OpenTelemetry and structured logs with trace/run/evidence IDs, tool status, timing, and usage. Never log prompts or secrets. Persist tool outcomes as auditable state.

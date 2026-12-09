@@ -1,0 +1,2 @@
+# ADR 0003: Deployment
+Status: Proposed. Docker/Compose for local simulated services; Bicep for Azure. Defer AKS/Helm until scaling needs justify it. Production identities and write scopes are explicitly out of the MVP.

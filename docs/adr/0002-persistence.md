@@ -1,0 +1,2 @@
+# ADR 0002: Persistence
+Status: Proposed. Use PostgreSQL 16+ for durable checkpoints, run state, approvals and audit records; SQLAlchemy 2/Alembic for schema evolution. Persist transitions before advancing; define replay/idempotency constraints in schema.

@@ -1,0 +1,2 @@
+# Architecture decision skill
+Inspect contracts and ADRs first. Record context, chosen option, alternatives, consequences, threat boundary, and operational impact. Do not silently change persistent state or approval semantics.
