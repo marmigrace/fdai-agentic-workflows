@@ -12,26 +12,33 @@
   <img src="https://img.shields.io/badge/project-Agentic%20Workflows-5B6773?style=flat-square" alt="Project: Agentic Workflows">
 </p>
 
-<p align="center">
-  <a href="#why-this-exists">Why</a> ·
-  <a href="#how-it-will-work">How it works</a> ·
-  <a href="#guardrails">Guardrails</a> ·
-  <a href="#roadmap">Roadmap</a> ·
-  <a href="#repository-map">Map</a> ·
-  <a href="#part-of-the-forward-deployed-ai-lab">The lab</a>
-</p>
+**Agents that investigate, and that need a human yes before they touch production.**
 
-**Agents that investigate fast, and never touch production without a human yes.**
+It's heading towards durable, auditable agent workflows that an operations team could let near production.
 
-*Where it's heading:* durable, auditable agent workflows that an operations team could actually let near production.
+**Status:** Active. The architecture and contracts are a proposal and nothing is implemented yet.
 
-> **Status:** architecture and contract proposal; nothing is implemented yet. Target organisation `forward-deployed-ai-lab`; current owner `marmigrace`. Everything below is the plan, not a result.
+The target organisation is `forward-deployed-ai-lab` and the current owner is `marmigrace`. Everything below is a plan.
+
+## Contents
+
+- [Why this exists](#why-this-exists)
+- [How it will work](#how-it-will-work)
+- [Guardrails](#guardrails)
+- [Planned stack](#planned-stack)
+- [Roadmap](#roadmap)
+- [Getting started](#getting-started)
+- [Repository map](#repository-map)
+- [Under the hood](#under-the-hood)
+- [Contributing](#contributing)
+- [Licence](#licence)
+- [Part of the Forward-Deployed AI Lab](#part-of-the-forward-deployed-ai-lab)
 
 ## Why this exists
 
-Agents that can act on production are one hallucination away from an outage. Most demos skip the hard parts: what happens when the process dies halfway, who approved the change, and how you prove an unapproved write could never have run.
+Agents that can act on production are one hallucination away from an outage. Most demos skip the hard parts. Those are what happens when the process dies halfway, who approved the change and how you prove an unapproved write could not have run.
 
-This project makes those hard parts the product. A deterministic LangGraph graph drives the investigation, PostgreSQL checkpoints every step, and a write only executes against a persisted, unexpired approval that matches the action, scope, approver and idempotency key.
+This project makes those hard parts the product. A deterministic LangGraph graph will drive the investigation and PostgreSQL will checkpoint every step. A write will execute only against a persisted, unexpired approval that matches the action, scope, approver and idempotency key.
 
 ## How it will work
 
@@ -50,23 +57,48 @@ flowchart LR
     class F ok
 ```
 
-**First slice:** Resume a synthetic latency investigation after restart; collect mocked metrics, logs, deployments and runbooks; propose one action; prove a write cannot execute without a valid approval record.
+The first slice will resume a synthetic latency investigation after restart and collect mocked metrics, logs, deployments and runbooks. It will propose one action and prove that a write cannot execute without a valid approval record.
 
 ## Guardrails
 
-- All tools are simulated and data is synthetic; no production integrations.
+- All tools are simulated and data is synthetic, with no production integrations.
 - Writes are gated by a persisted approval matching action, scope, approver and idempotency key.
 - Steps, model calls, retries, duration and cost are bounded.
-- Errors persist as state; cancellation is supported and replay is non-mutating.
-- Entra ID and managed identity only in deployed environments; no production credentials.
+- Errors persist as state. Cancellation is supported and replay is non-mutating.
+- Entra ID and managed identity only in deployed environments, with no production credentials.
 
 ## Planned stack
 
-Python 3.12 · FastAPI · LangGraph · PostgreSQL checkpoints · Pydantic tool contracts · OpenTelemetry · Docker Compose · Next.js (approval UI only)
+Python 3.12, FastAPI, LangGraph, PostgreSQL checkpoints, Pydantic tool contracts, OpenTelemetry, Docker Compose and Next.js (approval UI only).
 
-Review the architecture, ADRs, contracts, threat model and milestones before implementing.
+## Roadmap
 
-Once code lands, the standard targets are `make bootstrap`, `make lint`, `make typecheck`, `make test`, `make test-integration`, `make up`, `make down`, `make build`, `make security-scan`.
+| | Milestone |
+|---|---|
+| **M1** | Review architecture and contracts |
+| **M2** | Local development and quality gates |
+| **M3** | First vertical slice (after M1 review) |
+| **M4** | Evaluation and deployment |
+
+The full breakdown is in the [milestones](docs/roadmap/milestones.md).
+
+## Getting started
+
+There is no code to run yet, so start by reading. Review the architecture, ADRs, contracts, threat model and milestones before implementing. The roadmap and the repository map link them.
+
+Once code lands, the standard targets are `make bootstrap`, `make lint`, `make typecheck`, `make test`, `make test-integration`, `make up`, `make down`, `make build` and `make security-scan`.
+
+## Repository map
+
+| Read | Why |
+|---|---|
+| [Solution overview](docs/architecture/solution-overview.md) | Goal, components, data flow and boundaries |
+| [Architecture decisions](docs/adr/) | Language, persistence, deployment, observability, contracts |
+| Contracts | [`openapi.yaml`](contracts/openapi.yaml), [`tool-result.schema.json`](contracts/tool-result.schema.json) |
+| [Threat model](docs/threat-model/README.md) | Trust boundaries and risks |
+| [Case study requirements](docs/case-study/README.md) | What a published case study must show |
+| Runbooks | [local development](docs/runbooks/local-development.md) |
+| [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md) | How to propose changes and report issues |
 
 ## Under the hood
 
@@ -80,36 +112,21 @@ Five design decisions are already written down as proposed ADRs:
 | [Observability](docs/adr/0004-observability.md) | Use OpenTelemetry and structured logs with trace/run/evidence IDs, tool status, timing, and usage |
 | [API and tool contracts](docs/adr/0005-contracts.md) | Publish OpenAPI 3.1 and JSON Schema/Pydantic contracts |
 
-**Quality gates already in `.github/workflows/`:** CI, CodeQL code scanning, container image scanning and a release workflow; most jobs only do real work once code exists. A dev container, Docker Compose file and `.env.example` are ready for local development.
+The quality gates already in `.github/workflows/` are CI, CodeQL code scanning, container image scanning and a release workflow. Most jobs only do real work once code exists. A dev container, Docker Compose file and `.env.example` are ready for local development.
 
-**Engineering on show:** durable agent orchestration, checkpoint and replay safety, human-in-the-loop approval design, idempotent writes, OpenTelemetry tracing.
+The planned work covers durable agent orchestration, checkpoint and replay safety, human-in-the-loop approval design, idempotent writes and OpenTelemetry tracing.
 
-## Roadmap
+## Contributing
 
-| | Milestone |
-|---|---|
-| **M1** | Review architecture and contracts |
-| **M2** | Local development and quality gates |
-| **M3** | First vertical slice (after M1 review) |
-| **M4** | Evaluation and deployment |
+Changes start with an issue. Open a pull request that closes it, and run `make lint typecheck test` before you push. Read [AGENTS.md](AGENTS.md) for the agent instructions and [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution rules. To report a suspected vulnerability, follow [SECURITY.md](SECURITY.md).
 
-Full breakdown: [milestones](docs/roadmap/milestones.md).
+## Licence
 
-## Repository map
-
-| Read | Why |
-|---|---|
-| [Solution overview](docs/architecture/solution-overview.md) | Goal, components, data flow and boundaries |
-| [Architecture decisions](docs/adr/) | Language, persistence, deployment, observability, contracts |
-| Contracts | [`openapi.yaml`](contracts/openapi.yaml), [`tool-result.schema.json`](contracts/tool-result.schema.json) |
-| [Threat model](docs/threat-model/README.md) | Trust boundaries and risks |
-| [Case study requirements](docs/case-study/README.md) | What a published case study must show |
-| Runbooks | [local development](docs/runbooks/local-development.md) |
-| [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) | How to propose changes and report issues |
+No licence is granted. All rights reserved.
 
 ## Part of the Forward-Deployed AI Lab
 
-Nine small, honest projects that show how AI gets deployed inside an enterprise: governed, measured and safe to run.
+Nine small, honest projects that show how AI gets deployed inside an enterprise.
 
 | | Project | What it shows |
 |---|---|---|
