@@ -1,0 +1,22 @@
+name: Vertical slice
+description: Propose one reviewable workflow increment
+title: "[Slice]: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: outcome
+    attributes: {label: Outcome, description: User-visible result and acceptance criteria}
+    validations: {required: true}
+  - type: textarea
+    id: safety
+    attributes: {label: State, approval and failure behavior}
+  - type: textarea
+    id: validation
+    attributes: {label: Restart, replay and safety tests}
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope checks
+      options:
+        - {label: Simulated integrations and synthetic data only, required: true}
+        - {label: No write without persisted valid approval, required: true}
