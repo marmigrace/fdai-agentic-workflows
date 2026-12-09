@@ -1,13 +1,110 @@
-# fdai-agentic-workflows
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-dark.svg">
+  <img src="assets/readme/hero-light.svg" width="100%" alt="Agentic Workflows, part of the Forward-Deployed AI Lab: durable, auditable IT operations investigations. Proposal, no code yet. A latency alert triggers read-only evidence gathering and one proposed action, which runs once only after a scoped human approval.">
+</picture>
 
-Durable, auditable IT operations investigations with evidence collection and human approval before any write.
+<h1 align="center">Agentic Workflows</h1>
 
-**Status:** Architecture and contract proposal; no workflow implementation yet. **Portfolio target:** `forward-deployed-ai-lab`; current owner: `marmigrace`.
+<p align="center">
+  <img src="https://img.shields.io/badge/lab-Forward--Deployed%20AI-2B6A8F?style=flat-square" alt="Forward-Deployed AI Lab">
+  <img src="https://img.shields.io/badge/status-proposal%2C%20no%20code%20yet-B26B00?style=flat-square" alt="Status: proposal, no code yet">
+  <img src="https://img.shields.io/badge/data-synthetic%20only-A0473A?style=flat-square" alt="Data: synthetic only">
+  <img src="https://img.shields.io/badge/project-Agentic%20Workflows-5B6773?style=flat-square" alt="Project: Agentic Workflows">
+</p>
 
-## First slice
-Resume a synthetic latency investigation after restart; collect mocked metrics/logs/deployments/runbooks; propose one action; prove a write cannot execute without a valid approval record. No production integrations.
+<p align="center">
+  <a href="#why-this-exists">Why</a> ·
+  <a href="#how-it-will-work">How it works</a> ·
+  <a href="#guardrails">Guardrails</a> ·
+  <a href="#roadmap">Roadmap</a> ·
+  <a href="#repository-map">Map</a> ·
+  <a href="#part-of-the-forward-deployed-ai-lab">The lab</a>
+</p>
 
-## Baseline
-Python 3.12, FastAPI, LangGraph, PostgreSQL checkpoints, Pydantic tool contracts, OpenTelemetry, Docker Compose; TypeScript/Next.js only for the approval UI. Start with `make bootstrap`, `make lint`, `make typecheck`, `make test`, `make test-integration`, `make up`, `make down`, `make build`, `make security-scan`.
+**IT operations investigations that survive a restart, keep every piece of evidence, and never write without a human yes.**
 
-See `docs/architecture/solution-overview.md`, `docs/adr/`, `contracts/openapi.yaml`, and `docs/roadmap/milestones.md`. All tools are simulated and synthetic data only.
+> **Status:** architecture and contract proposal; nothing is implemented yet. Target organisation `forward-deployed-ai-lab`; current owner `marmigrace`. Everything below is the plan, not a result.
+
+## Why this exists
+
+Agents that can act on production are one hallucination away from an outage. Most demos skip the hard parts: what happens when the process dies halfway, who approved the change, and how you prove an unapproved write could never have run.
+
+This project makes those hard parts the product. A deterministic LangGraph graph drives the investigation, PostgreSQL checkpoints every step, and a write only executes against a persisted, unexpired approval that matches the action, scope, approver and idempotency key.
+
+## How it will work
+
+```mermaid
+flowchart LR
+    A["Synthetic latency<br/>alert"]
+    B["Collect evidence<br/>read-only, simulated"]
+    C["Form hypotheses"]
+    D["Propose one<br/>action"]
+    E["Human approval<br/>recorded"]
+    F(["Run once,<br/>verify, report"])
+    A --> B --> C --> D --> E --> F
+    classDef step fill:#E3EEF5,stroke:#2B6A8F,color:#14202B
+    classDef ok fill:#E2F2EA,stroke:#2E7D5B,color:#14202B
+    class A,B,C,D,E step
+    class F ok
+```
+
+**First slice:** Resume a synthetic latency investigation after restart; collect mocked metrics, logs, deployments and runbooks; propose one action; prove a write cannot execute without a valid approval record.
+
+## Guardrails
+
+- All tools are simulated and data is synthetic; no production integrations.
+- Writes are gated by a persisted approval matching action, scope, approver and idempotency key.
+- Steps, model calls, retries, duration and cost are bounded.
+- Errors persist as state; cancellation is supported and replay is non-mutating.
+- Entra ID and managed identity only in deployed environments; no production credentials.
+
+## Planned stack
+
+Python 3.12 · FastAPI · LangGraph · PostgreSQL checkpoints · Pydantic tool contracts · OpenTelemetry · Docker Compose · Next.js (approval UI only)
+
+Review the architecture, ADRs, contracts, threat model and milestones before implementing.
+
+Once code lands, the standard targets are `make bootstrap`, `make lint`, `make typecheck`, `make test`, `make test-integration`, `make up`, `make down`, `make build`, `make security-scan`.
+
+## Roadmap
+
+| | Milestone |
+|---|---|
+| **M1** | Review architecture and contracts |
+| **M2** | Local development and quality gates |
+| **M3** | First vertical slice (after M1 review) |
+| **M4** | Evaluation and deployment |
+
+Full breakdown: [milestones](docs/roadmap/milestones.md).
+
+## Repository map
+
+| Read | Why |
+|---|---|
+| [Solution overview](docs/architecture/solution-overview.md) | Goal, components, data flow and boundaries |
+| [Architecture decisions](docs/adr/) | Language, persistence, deployment, observability, contracts |
+| Contracts | [`openapi.yaml`](contracts/openapi.yaml), [`tool-result.schema.json`](contracts/tool-result.schema.json) |
+| [Threat model](docs/threat-model/README.md) | Trust boundaries and risks |
+| [Case study requirements](docs/case-study/README.md) | What a published case study must show |
+| Runbooks | [local development](docs/runbooks/local-development.md) |
+| [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) | How to propose changes and report issues |
+
+## Part of the Forward-Deployed AI Lab
+
+Nine small, honest projects that show how AI gets deployed inside an enterprise: governed, measured and safe to run.
+
+| | Project | What it shows |
+|---|---|---|
+|  | [Enterprise RAG](https://github.com/marmigrace/fdai-enterprise-rag) | Policy answers with verified citations |
+| ⭐ | **Agentic Workflows** | Durable investigations, human-approved writes |
+|  | [Multi-Agent Research](https://github.com/marmigrace/fdai-multi-agent-research) | Cited reports; does more agents help? |
+|  | [LLM Evaluation](https://github.com/marmigrace/fdai-llm-evaluation) | Reproducible evals for RAG and agents |
+|  | [AI Gateway](https://github.com/marmigrace/fdai-ai-gateway) | One governed front door to model APIs |
+|  | [AI FinOps](https://github.com/marmigrace/fdai-ai-finops) | What AI costs, and what it delivered |
+|  | [Incident Investigator](https://github.com/marmigrace/fdai-incident-investigator) | Read-only, evidence-backed incident analysis |
+|  | [Enterprise Integration](https://github.com/marmigrace/fdai-enterprise-integration) | Event-driven contract processing |
+|  | [FDAI Portfolio](https://github.com/marmigrace/fdai-portfolio) | The catalogue and case studies for all nine |
+
+---
+
+<p align="center"><sub>Built by <a href="https://github.com/marmigrace">Marmi</a>: AI does the heavy lifting, plain code says pass or fail, and a person signs off.</sub></p>
