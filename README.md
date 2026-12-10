@@ -44,7 +44,7 @@ This project makes those hard parts the product. A deterministic LangGraph graph
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./docs/diagrams/readme-flow-dark.excalidraw.svg">
-  <img alt="How it will work: Synthetic latency alert. Collect evidence read-only, simulated. Form hypotheses. Propose one action. Human approval recorded. Run once, verify, report" src="./docs/diagrams/readme-flow-light.excalidraw.svg">
+  <img alt="Flow from left to right: a synthetic latency alert, then evidence collected read-only and simulated, then hypotheses formed, then one action proposed, then a person's approval recorded, then the action runs once, is verified and is reported." src="./docs/diagrams/readme-flow-light.excalidraw.svg">
 </picture>
 
 The first slice will resume a synthetic latency investigation after restart and collect mocked metrics, logs, deployments and runbooks. It will propose one action and prove that a write cannot execute without a valid approval record.
