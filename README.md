@@ -42,20 +42,10 @@ This project makes those hard parts the product. A deterministic LangGraph graph
 
 ## How it will work
 
-```mermaid
-flowchart LR
-    A["Synthetic latency<br/>alert"]
-    B["Collect evidence<br/>read-only, simulated"]
-    C["Form hypotheses"]
-    D["Propose one<br/>action"]
-    E["Human approval<br/>recorded"]
-    F(["Run once,<br/>verify, report"])
-    A --> B --> C --> D --> E --> F
-    classDef step fill:#E3EEF5,stroke:#2B6A8F,color:#14202B
-    classDef ok fill:#E2F2EA,stroke:#2E7D5B,color:#14202B
-    class A,B,C,D,E step
-    class F ok
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/diagrams/readme-flow-dark.excalidraw.svg">
+  <img alt="How it will work: Synthetic latency alert; Collect evidence read-only, simulated; Form hypotheses; Propose one action; Human approval recorded; Run once, verify, report" src="./docs/diagrams/readme-flow-light.excalidraw.svg">
+</picture>
 
 The first slice will resume a synthetic latency investigation after restart and collect mocked metrics, logs, deployments and runbooks. It will propose one action and prove that a write cannot execute without a valid approval record.
 
