@@ -14,7 +14,7 @@
 
 **Agents that investigate, and that need a human yes before they touch production.**
 
-It's heading towards durable, auditable agent workflows that an operations team could let near production.
+It's heading towards durable, auditable agent workflows that an operations team could let near production. Agents can be as clever as they like. In production, they ask first.
 
 **Status:** Active. The architecture and contracts are a proposal and nothing is implemented yet.
 
@@ -36,7 +36,7 @@ The target organisation is `forward-deployed-ai-lab` and the current owner is `m
 
 ## Why this exists
 
-Agents that can act on production are one hallucination away from an outage. Most demos skip the hard parts. Those are what happens when the process dies halfway, who approved the change and how you prove an unapproved write could not have run.
+Agents that can act on production are one hallucination away from an outage. Most demos skip the hard parts: what happens when the process dies halfway, who approved the change and how you prove an unapproved write could not have run.
 
 This project makes those hard parts the product. A deterministic LangGraph graph will drive the investigation and PostgreSQL will checkpoint every step. A write will execute only against a persisted, unexpired approval that matches the action, scope, approver and idempotency key.
 
@@ -74,7 +74,7 @@ The full breakdown is in the [milestones](docs/roadmap/milestones.md).
 
 ## Getting started
 
-There is no code to run yet, so start by reading. Review the architecture, ADRs, contracts, threat model and milestones before implementing. The roadmap and the repository map link them.
+There's no code to run yet, so start by reading. The repository map links the architecture, ADRs, contracts, threat model and milestones. Review them before implementing.
 
 Once code lands, the standard targets are `make bootstrap`, `make lint`, `make typecheck`, `make test`, `make test-integration`, `make up`, `make down`, `make build` and `make security-scan`.
 
@@ -104,8 +104,6 @@ Five design decisions are already written down as proposed ADRs:
 
 The quality gates already in `.github/workflows/` are CI, CodeQL code scanning, container image scanning and a release workflow. Most jobs only do real work once code exists. A dev container, Docker Compose file and `.env.example` are ready for local development.
 
-The planned work covers durable agent orchestration, checkpoint and replay safety, human-in-the-loop approval design, idempotent writes and OpenTelemetry tracing.
-
 ## Contributing
 
 Changes start with an issue. Open a pull request that closes it, and run `make lint typecheck test` before you push. Read [AGENTS.md](AGENTS.md) for the agent instructions and [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution rules. To report a suspected vulnerability, follow [SECURITY.md](SECURITY.md).
@@ -131,5 +129,7 @@ Nine small, honest projects that show how AI gets deployed inside an enterprise.
 |  | [FDAI Portfolio](https://github.com/marmigrace/fdai-portfolio) | The catalogue and case studies for all nine |
 
 ---
+
+<p align="center"><img src="assets/readme/obie-and-yuki.png" width="120" alt="Cartoon sticker of two long-haired dachshunds peeking over a laptop that shows a green tick: Yuki, cream with red speckles, on the left and Obie, black and tan, on the right. AI-generated with Gemini."><br><sub>Code review by Yuki (left) and Obie (right). Their approval process is mostly snacks. Illustration AI-generated with Gemini.</sub></p>
 
 <p align="center"><a href="https://github.com/marmigrace"><img src="assets/readme/avatar.png" height="120" alt="Marmi's avatar, a marker caricature"></a><br><sub>Built by <a href="https://github.com/marmigrace">Marmi</a>: AI does the heavy lifting, plain code says pass or fail, and a person signs off.</sub></p>
