@@ -36,7 +36,7 @@ The target organisation is `forward-deployed-ai-lab` and the current owner is `m
 
 ## Why this exists
 
-Agents that can act on production are one hallucination away from an outage. Most demos skip the hard parts. Those are what happens when the process dies halfway, who approved the change and how you prove an unapproved write could not have run.
+Agents that can act on production are one hallucination away from an outage. Most demos skip the hard parts: what happens when the process dies halfway, who approved the change and how you prove an unapproved write could not have run.
 
 This project makes those hard parts the product. A deterministic LangGraph graph will drive the investigation and PostgreSQL will checkpoint every step. A write will execute only against a persisted, unexpired approval that matches the action, scope, approver and idempotency key.
 
@@ -74,7 +74,7 @@ The full breakdown is in the [milestones](docs/roadmap/milestones.md).
 
 ## Getting started
 
-There is no code to run yet, so start by reading. Review the architecture, ADRs, contracts, threat model and milestones before implementing. The roadmap and the repository map link them.
+There's no code to run yet, so start by reading. The repository map links the architecture, ADRs, contracts, threat model and milestones. Review them before implementing.
 
 Once code lands, the standard targets are `make bootstrap`, `make lint`, `make typecheck`, `make test`, `make test-integration`, `make up`, `make down`, `make build` and `make security-scan`.
 
@@ -103,8 +103,6 @@ Five design decisions are already written down as proposed ADRs:
 | [API and tool contracts](docs/adr/0005-contracts.md) | Publish OpenAPI 3.1 and JSON Schema/Pydantic contracts |
 
 The quality gates already in `.github/workflows/` are CI, CodeQL code scanning, container image scanning and a release workflow. Most jobs only do real work once code exists. A dev container, Docker Compose file and `.env.example` are ready for local development.
-
-The planned work covers durable agent orchestration, checkpoint and replay safety, human-in-the-loop approval design, idempotent writes and OpenTelemetry tracing.
 
 ## Contributing
 
