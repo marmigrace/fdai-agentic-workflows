@@ -14,7 +14,7 @@
 
 **Agents that investigate, and that need a human yes before they touch production.**
 
-It's heading towards durable, auditable agent workflows that an operations team could let near production.
+It's heading towards durable, auditable agent workflows that an operations team could let near production. Agents can be as clever as they like. In production, they ask first.
 
 **Status:** Active. The architecture and contracts are a proposal and nothing is implemented yet.
 
@@ -131,5 +131,7 @@ Nine small, honest projects that show how AI gets deployed inside an enterprise.
 |  | [FDAI Portfolio](https://github.com/marmigrace/fdai-portfolio) | The catalogue and case studies for all nine |
 
 ---
+
+<p align="center"><img src="assets/readme/obie-and-yuki.png" width="120" alt="Cartoon sticker of two long-haired dachshunds peeking over a laptop that shows a green tick: Yuki, cream with red speckles, on the left and Obie, black and tan, on the right. AI-generated with Gemini."><br><sub>Code review by Yuki (left) and Obie (right). Their approval process is mostly snacks. Illustration AI-generated with Gemini.</sub></p>
 
 <p align="center"><a href="https://github.com/marmigrace"><img src="assets/readme/avatar.png" height="120" alt="Marmi's avatar, a marker caricature"></a><br><sub>Built by <a href="https://github.com/marmigrace">Marmi</a>: AI does the heavy lifting, plain code says pass or fail, and a person signs off.</sub></p>
