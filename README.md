@@ -81,7 +81,8 @@ Needs Python 3.12 and [uv](https://docs.astral.sh/uv/). Run the whole slice loca
 ```sh
 uv sync --all-extras
 uv run fdai-workflow --db .fdai/w.db start run-1     # stops at awaiting_approval
-uv run fdai-workflow --db .fdai/w.db approve run-1 --approver test-approver-a
+uv run fdai-workflow --db .fdai/w.db show run-1      # copy the fingerprint
+uv run fdai-workflow --db .fdai/w.db approve run-1 --approver test-approver-a --fingerprint <fingerprint>
 uv run fdai-workflow --db .fdai/w.db resume run-1    # runs the mock write once, verifies
 uv run fdai-workflow --db .fdai/w.db report run-1
 ```

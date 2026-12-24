@@ -26,6 +26,7 @@ def build_parser() -> argparse.ArgumentParser:
         c = sub.add_parser(name)
         c.add_argument("run_id")
         c.add_argument("--approver", required=True)
+        c.add_argument("--fingerprint", required=True, help="copy from the `show` output")
         c.add_argument("--ttl", type=int, default=300, help="approval lifetime in seconds")
     return p
 
@@ -43,7 +44,10 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "status":
             out = {"status": flow.status(args.run_id)}
         elif args.command == "show":
-            out = {"pending": store.pending_request(args.run_id)}
+            shown = store.pending_request(args.run_id)
+            out = None if shown is None else dict(
+                zip(("action", "scope", "fingerprint"), shown, strict=True)
+            )
         elif args.command == "resume":
             out = {"status": flow.resume(args.run_id)}
         elif args.command == "cancel":
@@ -54,12 +58,16 @@ def main(argv: list[str] | None = None) -> int:
             request = store.pending_request(args.run_id)
             if request is None:
                 raise ApprovalError("no approval request for run")
-            _, scope, fingerprint = request
+            action, scope, _ = request
             store.decide(
-                args.run_id, Principal("human", args.approver), fingerprint, scope,
+                args.run_id, Principal("human", args.approver), args.fingerprint, scope,
                 approve=args.command == "approve", ttl_seconds=args.ttl,
             )
-            out = {"approval": store.approval_status(args.run_id)}
+            out = {
+                "approval": store.approval_status(args.run_id),
+                "action": action,
+                "scope": scope,
+            }
     except ApprovalError as exc:
         print(json.dumps({"refused": str(exc)}), file=sys.stderr)
         return 2

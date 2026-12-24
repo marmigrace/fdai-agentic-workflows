@@ -21,6 +21,7 @@ HUMAN = Principal("human", "test-approver-a")
 def requested(store: Store, run_id: str = "r1") -> None:
     store.create_run(run_id)
     store.request_approval(run_id, ACTION)
+    store.set_run_status(run_id, "awaiting_approval")
 
 
 def grant(store: Store, run_id: str = "r1", ttl: int = 300, approve: bool = True) -> None:
@@ -73,14 +74,69 @@ def test_approval_valid_until_expiry_boundary(store: Store, clock: FakeClock) ->
     assert store.execute_approved("r1", ACTION).executed
 
 
-def test_replayed_approval_is_refused(store: Store) -> None:
+def test_replay_after_crash_reports_already_applied_without_a_second_write(
+    store: Store,
+) -> None:
     requested(store)
     grant(store)
     assert store.execute_approved("r1", ACTION).executed
+    again = store.execute_approved("r1", ACTION)  # e.g. checkpoint lost, node re-runs
+    assert again.executed
+    assert again.reason == "already applied"
+    assert store.write_count() == 1
+    events = [e for e, _ in store.audit_events("r1")]
+    assert "write_replayed" in events
+    assert "write_denied" not in events
+
+
+def test_consumed_approval_is_refused_once_run_is_finished(store: Store) -> None:
+    requested(store)
+    grant(store)
+    store.execute_approved("r1", ACTION)
+    store.set_run_status("r1", "completed")
     again = store.execute_approved("r1", ACTION)
     assert not again.executed
-    assert again.reason == "approval already consumed"
+    assert again.reason == "run not awaiting approval"
     assert store.write_count() == 1
+
+
+def test_already_applied_needs_the_same_action_and_scope(store: Store) -> None:
+    requested(store)
+    grant(store)
+    store.execute_approved("r1", ACTION)
+    other = ProposedAction(action="rollback_deployment", scope="other-service")
+    assert not store.execute_approved("r1", other).executed
+
+
+@pytest.mark.parametrize("status", ["running", "failed", "denied", "completed"])
+def test_execution_and_decision_need_a_run_awaiting_approval(store: Store, status: str) -> None:
+    requested(store)
+    grant(store)
+    store.set_run_status("r1", status)  # terminal statuses are final, "running" is not awaiting
+    assert not store.execute_approved("r1", ACTION).executed
+    assert store.write_count() == 0
+    store.create_run("r2")
+    store.request_approval("r2", ACTION)  # status stays "running"
+    with pytest.raises(ApprovalError, match="not awaiting"):
+        store.decide("r2", HUMAN, ACTION.fingerprint(), ACTION.scope, True)
+
+
+@pytest.mark.parametrize("final", ["completed", "failed", "denied", "cancelled"])
+def test_terminal_statuses_are_final(store: Store, final: str) -> None:
+    store.create_run("r1")
+    store.set_run_status("r1", final)
+    for status in ("running", "awaiting_approval", "completed", "failed"):
+        store.set_run_status("r1", status)
+    assert store.run_status("r1") == final
+
+
+@pytest.mark.parametrize("final", ["completed", "failed", "denied"])
+def test_cancel_after_terminal_state_is_refused_and_audited(store: Store, final: str) -> None:
+    store.create_run("r1")
+    store.set_run_status("r1", final)
+    assert store.cancel("r1") is False
+    assert store.run_status("r1") == final
+    assert ("cancel_refused", "") in store.audit_events("r1")
 
 
 def test_altered_action_or_scope_is_refused(store: Store) -> None:
@@ -192,14 +248,15 @@ def test_concurrent_duplicate_executions_write_once(store: Store, db, clock) -> 
     def attempt() -> None:
         local = Store(db, clock=clock)
         barrier.wait()
-        results.append(local.execute_approved("r1", ACTION).executed)
+        results.append(local.execute_approved("r1", ACTION).reason)
 
     threads = [threading.Thread(target=attempt) for _ in range(8)]
     for t in threads:
         t.start()
     for t in threads:
         t.join()
-    assert results.count(True) == 1
+    assert results.count("ok") == 1  # exactly one attempt applied the write
+    assert results.count("already applied") == 7  # the rest only observe it
     assert len(results) == 8
     assert store.write_count() == 1
 

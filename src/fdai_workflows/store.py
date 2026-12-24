@@ -7,6 +7,8 @@ transaction, so a write happens at most once.
 
 from __future__ import annotations
 
+import fcntl
+import hashlib
 import sqlite3
 import uuid
 from collections.abc import Callable, Iterator
@@ -93,6 +95,17 @@ class Store:
         finally:
             conn.close()
 
+    @contextmanager
+    def run_lock(self, run_id: str) -> Iterator[None]:
+        """Serialise start, resume and cancel of one run across threads and processes."""
+        name = hashlib.sha256(run_id.encode()).hexdigest()[:16]
+        with open(f"{self._path}.lock-{name}", "w") as handle:  # noqa: PTH123
+            fcntl.flock(handle, fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(handle, fcntl.LOCK_UN)
+
     def _now(self) -> datetime:
         return self._clock()
 
@@ -112,11 +125,11 @@ class Store:
             self._audit(db, run_id, "run_started", "")
 
     def set_run_status(self, run_id: str, status: str, detail: str = "") -> None:
-        """Set status. Cancelled and completed runs never change state again."""
+        """Set status. Completed, failed, denied and cancelled runs never change again."""
         with self._tx() as db:
             db.execute(
-                "UPDATE runs SET status=?, detail=? "
-                "WHERE run_id=? AND status NOT IN ('cancelled','completed')",
+                "UPDATE runs SET status=?, detail=? WHERE run_id=? "
+                "AND status NOT IN ('completed','failed','denied','cancelled')",
                 (status, detail, run_id),
             )
             self._audit(db, run_id, f"status:{status}", detail)
@@ -126,10 +139,16 @@ class Store:
             row = db.execute("SELECT status FROM runs WHERE run_id=?", (run_id,)).fetchone()
         return None if row is None else str(row["status"])
 
-    def cancel(self, run_id: str) -> None:
+    def cancel(self, run_id: str) -> bool:
+        """Cancel a run that is not finished. Returns False (and audits) if refused."""
         with self._tx() as db:
-            db.execute("UPDATE runs SET status='cancelled' WHERE run_id=?", (run_id,))
-            self._audit(db, run_id, "cancelled", "")
+            changed = db.execute(
+                "UPDATE runs SET status='cancelled' WHERE run_id=? "
+                "AND status NOT IN ('completed','failed','denied','cancelled')",
+                (run_id,),
+            ).rowcount
+            self._audit(db, run_id, "cancelled" if changed else "cancel_refused", "")
+        return changed == 1
 
     # audit / state ---------------------------------------------------------
     def audit_events(self, run_id: str) -> list[tuple[str, str]]:
@@ -186,15 +205,22 @@ class Store:
         """Consume a valid approval and apply the mock write, atomically. Else deny."""
         with self._tx() as db:
             reason = self._check_and_consume(db, run_id, action)
-            self._audit(db, run_id, "write_executed" if reason == "ok" else "write_denied", reason)
-        return ExecutionResult(executed=reason == "ok", reason=reason)
+            event = {"ok": "write_executed", "already applied": "write_replayed"}.get(
+                reason, "write_denied"
+            )
+            self._audit(db, run_id, event, reason)
+        return ExecutionResult(executed=reason in ("ok", "already applied"), reason=reason)
 
     def _check_and_consume(
         self, db: sqlite3.Connection, run_id: str, action: ProposedAction
     ) -> str:
         run = db.execute("SELECT status FROM runs WHERE run_id=?", (run_id,)).fetchone()
-        if run is None or run["status"] == "cancelled":
-            return "run cancelled or unknown"
+        if run is None:
+            return "run unknown"
+        if run["status"] == "cancelled":
+            return "run cancelled"
+        if run["status"] != "awaiting_approval":
+            return "run not awaiting approval"
         row = db.execute("SELECT * FROM approvals WHERE run_id=?", (run_id,)).fetchone()
         if row is None:
             return "no approval"
@@ -202,7 +228,13 @@ class Store:
             return "action or scope differs from approval"
         status = row["status"]
         if status == "consumed":
-            return "approval already consumed"
+            # Crash replay: the write was applied but the checkpoint was not saved.
+            applied = db.execute(
+                "SELECT 1 FROM applied_writes WHERE idempotency_key=? AND run_id=? "
+                "AND action=? AND scope=?",
+                (row["idempotency_key"], run_id, action.action, action.scope),
+            ).fetchone()
+            return "already applied" if applied else "approval already consumed"
         if status != "granted":
             return f"approval not granted ({status})"
         if datetime.fromisoformat(row["expires_at"]) <= self._now():
@@ -254,9 +286,10 @@ class Store:
                 problem = "fingerprint or scope does not match the request"
             elif row["status"] != "pending":
                 problem = f"request already decided ({row['status']})"
-            elif (db.execute("SELECT status FROM runs WHERE run_id=?", (run_id,))
-                  .fetchone()["status"] == "cancelled"):
-                problem = "run cancelled"
+            else:
+                run = db.execute("SELECT status FROM runs WHERE run_id=?", (run_id,)).fetchone()
+                if run is None or run["status"] != "awaiting_approval":
+                    problem = "run is not awaiting approval"
             if problem is not None:
                 self._audit(db, run_id, "decision_refused", problem)
             else:

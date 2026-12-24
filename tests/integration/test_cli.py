@@ -21,11 +21,21 @@ def out(db: Path, *args: str) -> dict[str, object]:
     return json.loads(proc.stdout)  # type: ignore[no-any-return]
 
 
+def fingerprint(db: Path, run: str = "r1") -> str:
+    return str(out(db, "show", run)["fingerprint"])
+
+
 def test_full_flow_across_separate_processes(tmp_path: Path) -> None:
     db = tmp_path / "w.db"
     assert out(db, "start", "r1") == {"status": "awaiting_approval"}
     assert out(db, "resume", "r1") == {"status": "awaiting_approval"}
-    assert out(db, "approve", "r1", "--approver", "test-approver-a") == {"approval": "granted"}
+    shown = out(db, "show", "r1")
+    assert (shown["action"], shown["scope"]) == ("rollback_deployment", "synthetic-checkout-api")
+    fp = str(shown["fingerprint"])
+    approved = out(db, "approve", "r1", "--approver", "test-approver-a", "--fingerprint", fp)
+    assert approved == {
+        "approval": "granted", "action": "rollback_deployment", "scope": "synthetic-checkout-api"
+    }
     assert out(db, "resume", "r1") == {"status": "completed"}
     report = out(db, "report", "r1")
     assert report["status"] == "completed"
@@ -36,7 +46,7 @@ def test_full_flow_across_separate_processes(tmp_path: Path) -> None:
 def test_unlisted_approver_is_refused_and_nothing_runs(tmp_path: Path) -> None:
     db = tmp_path / "w.db"
     out(db, "start", "r1")
-    proc = run(db, "approve", "r1", "--approver", "somebody-else")
+    proc = run(db, "approve", "r1", "--approver", "somebody-else", "--fingerprint", fingerprint(db))
     assert proc.returncode == 2
     assert "eligible human approver" in proc.stderr
     assert out(db, "resume", "r1") == {"status": "awaiting_approval"}
@@ -45,7 +55,19 @@ def test_unlisted_approver_is_refused_and_nothing_runs(tmp_path: Path) -> None:
 def test_cancel_via_cli_stops_the_action(tmp_path: Path) -> None:
     db = tmp_path / "w.db"
     out(db, "start", "r1")
+    fp = fingerprint(db)
     assert out(db, "cancel", "r1") == {"status": "cancelled"}
-    proc = run(db, "approve", "r1", "--approver", "test-approver-a")
+    proc = run(db, "approve", "r1", "--approver", "test-approver-a", "--fingerprint", fp)
     assert proc.returncode == 2
     assert out(db, "report", "r1")["execution"] is None
+
+
+def test_wrong_or_missing_fingerprint_is_refused(tmp_path: Path) -> None:
+    db = tmp_path / "w.db"
+    out(db, "start", "r1")
+    wrong = run(db, "approve", "r1", "--approver", "test-approver-a", "--fingerprint", "0" * 64)
+    assert wrong.returncode == 2
+    assert "does not match" in wrong.stderr
+    missing = run(db, "approve", "r1", "--approver", "test-approver-a")
+    assert missing.returncode != 0
+    assert out(db, "resume", "r1") == {"status": "awaiting_approval"}

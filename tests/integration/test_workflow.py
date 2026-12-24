@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import threading
 import time
 from collections.abc import Callable
@@ -7,7 +8,7 @@ from typing import Any
 
 from langgraph.types import Command
 
-from fdai_workflows.models import Principal
+from fdai_workflows.models import Principal, ProposedAction
 from fdai_workflows.store import BAD_VERSION, GOOD_VERSION
 from fdai_workflows.stubs import GatewayResponse, MemoryEvalSink
 from fdai_workflows.tools import INJECTED_RUNBOOK_TEXT, Limits, SyntheticTools
@@ -172,13 +173,84 @@ def test_cancel_after_approval_before_resume_stops_the_action(make_env: MakeEnv)
     assert env.store.service_version() == BAD_VERSION
 
 
-def test_cancel_after_completion_does_not_undo_or_rewrite(make_env: MakeEnv) -> None:
+def test_cancel_after_completion_keeps_completed(make_env: MakeEnv) -> None:
     env = make_env()
     env.flow.start(RUN)
     approve(env)
     env.flow.resume(RUN)
-    env.flow.cancel(RUN)
+    assert env.flow.cancel(RUN) == "completed"
     assert env.store.write_count() == 1
+    report = env.flow.report(RUN)
+    assert report is not None and report["status"] == "completed"
+    assert ("cancel_refused", "") in env.store.audit_events(RUN)
+
+
+def test_human_wait_time_does_not_count_against_the_run_limit(
+    make_env: MakeEnv, clock: FakeClock
+) -> None:
+    env = make_env(max_run_seconds=60)
+    env.flow.start(RUN)
+    clock.advance(90)  # a slow human
+    approve(env, ttl=300)
+    assert env.flow.resume(RUN) == "completed"
+    assert env.store.write_count() == 1
+
+
+def test_crash_after_write_before_checkpoint_resumes_without_denial(make_env: MakeEnv) -> None:
+    first = make_env()
+    first.flow.start(RUN)
+    approve(first)
+    # Simulate death right after the write committed but before the graph checkpointed it.
+    pending = first.store.pending_request(RUN)
+    assert pending is not None
+    action = ProposedAction(action=pending[0], scope=pending[1])
+    assert first.store.execute_approved(RUN, action).executed
+    second = make_env()
+    assert second.flow.resume(RUN) == "completed"
+    assert second.store.write_count() == 1
+    events = [e for e, _ in second.store.audit_events(RUN)]
+    assert "write_denied" not in events
+    assert events.count("write_executed") == 1
+    report = second.flow.report(RUN)
+    assert report is not None and report["verification"]["resolved"] is True
+
+
+def test_failed_run_cannot_be_revived_by_resume(make_env: MakeEnv) -> None:
+    env = make_env()
+    env.flow.start(RUN)
+    approve(env)
+    # A tiny step limit stops the run after the write: status failed, one write applied.
+    assert make_env(max_steps=1).flow.resume(RUN) == "failed"
+    assert env.store.write_count() == 1
+    assert make_env().flow.resume(RUN) == "failed"  # a later resume neither revives nor re-writes
+    assert env.store.write_count() == 1
+    assert env.store.service_version() == GOOD_VERSION
+
+
+def test_terminal_runs_are_not_resumed(make_env: MakeEnv) -> None:
+    env = make_env()
+    env.flow.start(RUN)
+    approve(env, approve=False)
+    assert env.flow.resume(RUN) == "denied"
+    assert env.flow.resume(RUN) == "denied"
+    assert env.store.write_count() == 0
+
+
+def test_validation_errors_never_echo_input_values(make_env: MakeEnv) -> None:
+    hostile = "SECRET-TOKEN-do-not-leak"
+    bad = GatewayResponse(
+        hypotheses=[{"summary": hostile, "evidence_ids": hostile}],
+        action={"action": "rollback_deployment", "scope": "synthetic-checkout-api"},
+    )
+    env = make_env(gateway=gateway_returning(bad))
+    env.flow.start(RUN)
+    assert_failed_closed(env)
+    report = env.flow.report(RUN)
+    assert report is not None
+    assert report["error"].startswith("ValidationError:")
+    assert "evidence_ids" in report["error"]
+    assert hostile not in json.dumps(report)
+    assert all(hostile not in d for _, d in env.store.audit_events(RUN))
 
 
 # --- fail-closed limits and bad inputs: no approval request, no write -----------------------

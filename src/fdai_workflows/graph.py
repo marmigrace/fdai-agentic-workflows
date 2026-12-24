@@ -6,6 +6,7 @@ The human decision is never read from the resume payload or from any tool output
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -55,6 +56,10 @@ class Deps:
     tools: dict[str, RawTool] | None = None  # override for fault-injection tests
 
 
+def _safe_loc(loc: tuple[int | str, ...]) -> str:
+    return re.sub(r"[^A-Za-z0-9_.]", "?", ".".join(str(p) for p in loc))[:40]
+
+
 def open_checkpointer(path: Path) -> SqliteSaver:
     return SqliteSaver(sqlite3.connect(str(path), check_same_thread=False))
 
@@ -74,7 +79,12 @@ def build_graph(deps: Deps, checkpointer: SqliteSaver) -> Any:
                 if deps.clock() - started > timedelta(seconds=deps.max_run_seconds):
                     raise ToolError("run time limit exceeded")
                 return node(state)
-            except (ToolError, ApprovalError, ValidationError, ValueError, KeyError) as exc:
+            except ValidationError as exc:
+                # Field locations only: never echo input values (they may be hostile or secret).
+                locs = sorted({_safe_loc(e["loc"]) for e in exc.errors(
+                    include_input=False, include_context=False, include_url=False)})
+                return {"status": "failed", "error": f"ValidationError: {', '.join(locs)}"}
+            except (ToolError, ApprovalError, ValueError, KeyError) as exc:
                 return {"status": "failed", "error": f"{type(exc).__name__}: {exc}"}
 
         return run
@@ -114,7 +124,8 @@ def build_graph(deps: Deps, checkpointer: SqliteSaver) -> Any:
         interrupt({"run_id": run_id})  # the resume value is ignored on purpose
         if port.run_status(run_id) == "cancelled":
             return {"status": "cancelled"}
-        return {}
+        # Human wait time does not count: the run time limit restarts at each resume.
+        return {"started_at": deps.clock().isoformat()}
 
     def execute(state: RunState) -> RunState:
         result = port.execute_approved(
@@ -209,27 +220,33 @@ class Workflow:
         return self.status(run_id)
 
     def start(self, run_id: str) -> str:
-        if self._graph.get_state(self._config(run_id)).created_at is not None:
-            return self.status(run_id)  # already started: do not run again
-        self._deps.store.create_run(run_id)
-        initial: RunState = {
-            "run_id": run_id, "status": "running",
-            "started_at": self._deps.clock().isoformat(),
-        }
-        return self._drive(run_id, initial)
+        with self._deps.store.run_lock(run_id):
+            if self._graph.get_state(self._config(run_id)).created_at is not None:
+                return self.status(run_id)  # already started: do not run again
+            self._deps.store.create_run(run_id)
+            initial: RunState = {
+                "run_id": run_id, "status": "running",
+                "started_at": self._deps.clock().isoformat(),
+            }
+            return self._drive(run_id, initial)
 
     def resume(self, run_id: str) -> str:
-        if not self._graph.get_state(self._config(run_id)).next:
-            return self.status(run_id)  # finished or never started: replay is a no-op
-        if self._deps.store.approval_status(run_id) == "pending":
-            return self.status(run_id)  # no human decision yet: keep waiting
-        return self._drive(run_id, Command(resume=True))
+        with self._deps.store.run_lock(run_id):
+            if not self._graph.get_state(self._config(run_id)).next:
+                return self.status(run_id)  # finished or never started: replay is a no-op
+            if self.status(run_id) != "awaiting_approval":
+                return self.status(run_id)  # failed, denied, cancelled or completed stay put
+            if self._deps.store.approval_status(run_id) == "pending":
+                return self.status(run_id)  # no human decision yet: keep waiting
+            return self._drive(run_id, Command(resume=True))
 
     def cancel(self, run_id: str) -> str:
-        self._deps.store.cancel(run_id)
-        if not self._graph.get_state(self._config(run_id)).next:
-            return self.status(run_id)
-        return self._drive(run_id, Command(resume=True))  # lets the graph finish as cancelled
+        with self._deps.store.run_lock(run_id):
+            if not self._deps.store.cancel(run_id):
+                return self.status(run_id)  # already finished: refused and audited
+            if not self._graph.get_state(self._config(run_id)).next:
+                return self.status(run_id)
+            return self._drive(run_id, Command(resume=True))  # graph finishes as cancelled
 
     def status(self, run_id: str) -> str:
         return self._deps.store.run_status(run_id) or "unknown"

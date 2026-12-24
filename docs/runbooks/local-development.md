@@ -24,24 +24,26 @@ DB=.fdai/demo.db
 uv run fdai-workflow --db $DB start run-1       # collects evidence, proposes, waits
 uv run fdai-workflow --db $DB show run-1        # action, scope, fingerprint to review
 uv run fdai-workflow --db $DB resume run-1      # still awaiting_approval: nothing runs
-uv run fdai-workflow --db $DB approve run-1 --approver test-approver-a --ttl 300
+uv run fdai-workflow --db $DB approve run-1 --approver test-approver-a --fingerprint <from show> --ttl 300
 uv run fdai-workflow --db $DB resume run-1      # one mock write, then verification
 uv run fdai-workflow --db $DB report run-1      # evidence-linked report
 ```
 
 Other outcomes:
 
-- `reject run-1 --approver test-approver-a`, then `resume`: status `denied`, no write.
+- `reject run-1 --approver test-approver-a --fingerprint <from show>`, then `resume`: status `denied`, no write.
 - Wait past `--ttl` seconds, then `resume`: status `denied` (expired), no write.
 - `cancel run-1` at any time before the write: status `cancelled`, no write.
-- `resume` or `start` on a finished run changes nothing.
+- `resume` or `start` on a finished run changes nothing. `cancel` on a finished run is refused and audited.
+- A wrong fingerprint is refused with exit code 2.
+- Time spent waiting for the approval does not count against the 60 s run limit.
 - An approver id outside the fixed test list is refused with exit code 2.
 
 The approver id is a test label, not authentication. The service under test is a row in the SQLite file (`synthetic-checkout-api`, version `v2-bad` becomes `v1-good`).
 
 ## Cleanup
 
-Delete the database file (and its `-wal` and `-shm` files) under `.fdai/`. Nothing else is created.
+Delete the database file, its `-wal` and `-shm` files and the `.lock-*` files next to it under `.fdai/`. Nothing else is created.
 
 ## Stubs for FDAI-01 and FDAI-02
 
