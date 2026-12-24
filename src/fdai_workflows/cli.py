@@ -11,7 +11,6 @@ import json
 import sys
 from pathlib import Path
 
-from .graph import Deps, Workflow, open_checkpointer
 from .models import Principal
 from .store import ApprovalError, Store
 
@@ -31,29 +30,35 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _graph_command(args: argparse.Namespace, store: Store) -> object:
+    from .graph import Deps, Workflow, open_checkpointer  # slow import: only when needed
+
+    saver = open_checkpointer(args.db)
+    try:
+        flow = Workflow(Deps(store=store), saver)
+        if args.command == "report":
+            return flow.report(args.run_id)
+        action = {"start": flow.start, "resume": flow.resume, "cancel": flow.cancel}[args.command]
+        return {"status": action(args.run_id)}
+    finally:
+        saver.conn.close()
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     args.db.parent.mkdir(parents=True, exist_ok=True)
     store = Store(args.db)
-    saver = open_checkpointer(args.db)
-    flow = Workflow(Deps(store=store), saver)
     try:
         out: object
-        if args.command == "start":
-            out = {"status": flow.start(args.run_id)}
+        if args.command in ("start", "resume", "cancel", "report"):
+            out = _graph_command(args, store)
         elif args.command == "status":
-            out = {"status": flow.status(args.run_id)}
+            out = {"status": store.run_status(args.run_id) or "unknown"}
         elif args.command == "show":
             shown = store.pending_request(args.run_id)
             out = None if shown is None else dict(
                 zip(("action", "scope", "fingerprint"), shown, strict=True)
             )
-        elif args.command == "resume":
-            out = {"status": flow.resume(args.run_id)}
-        elif args.command == "cancel":
-            out = {"status": flow.cancel(args.run_id)}
-        elif args.command == "report":
-            out = flow.report(args.run_id)
         else:
             request = store.pending_request(args.run_id)
             if request is None:
@@ -71,8 +76,6 @@ def main(argv: list[str] | None = None) -> int:
     except ApprovalError as exc:
         print(json.dumps({"refused": str(exc)}), file=sys.stderr)
         return 2
-    finally:
-        saver.conn.close()
     print(json.dumps(out, indent=2))
     return 0
 

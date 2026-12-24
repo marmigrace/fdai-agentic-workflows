@@ -19,8 +19,9 @@ Known gaps (not mitigated by this slice):
 - The `human` principal is asserted by the caller and checked against a fixed list. There is no authentication. Anyone who can run the CLI or call `Store.decide` can act as an approver. Real identity (Entra ID) is future work.
 - The SQLite file is not encrypted or access controlled. Anyone with write access to the file can edit approvals and the audit table.
 - Timed-out tool threads are abandoned, not killed.
-- Resumes are serialised by a local file lock, which assumes one host and one filesystem. The store transaction, not the lock, is what keeps the write to one.
+- Start, resume and cancel of one run are serialised by a local `fcntl` file lock. It is POSIX only (macOS, Linux), assumes one host and one filesystem, and is covered by thread and process tests. The store transaction, not the lock, is what keeps the write to one.
+- A run that dies mid-node stays `running`; `resume` refuses it. Recovery is `cancel`. If the write had committed but the checkpoint was lost, the cancelled report shows no execution although one write exists: check `applied_writes`.
 - A crash between the write and the checkpoint is handled by an `already applied` result on replay. This is tested by simulating the death, not by killing a process.
 - The run time limit is checked when each node starts, so a single slow node can overrun it.
-- Validation errors store field locations only, not input values. Other error text (tool names, limit messages) is stored as is.
-- `pip-audit`, secret scanning and SBOM were not run in this slice.
+- Validation errors store only our own field names (at most 5); any other key shows as `<unexpected field>`. Unexpected exceptions store the class name only. Our own `ToolError` and `ApprovalError` text (tool names, limit messages) is stored as is.
+- Secret scanning and SBOM were not run in this slice. `pip-audit` runs in CI.

@@ -27,7 +27,7 @@ start -> collect_evidence -> hypothesise -> request_approval -> await_approval -
 
 ## Local stub interfaces (swap points)
 - `ModelGateway.propose(evidence) -> GatewayResponse` stands in for the FDAI-01 gateway. The output is untrusted and validated (schema, allow-list, evidence ids, cost bound). `StubGateway` is rule-based.
-- `EvalSink.record(run_id, metrics)` stands in for FDAI-02. Records are labelled `simulated`. `MemoryEvalSink` and `JsonlEvalSink` exist. No prompt or completion text is recorded.
+- `EvalSink.record(run_id, metrics)` stands in for FDAI-02. Records are labelled `simulated`. `MemoryEvalSink` exists. No prompt or completion text is recorded.
 When the FDAI-01 and FDAI-02 contract versions are merged, implement these two Protocols against them. The workflow code does not change.
 
 ## Safety and operations

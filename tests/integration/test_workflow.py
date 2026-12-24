@@ -373,3 +373,90 @@ def test_results_are_recorded_to_the_eval_sink_as_simulated(make_env: MakeEnv) -
         "status": "completed", "tool_calls": 5, "evidence_count": 4,
         "executed": True, "resolved": True,
     })]
+
+
+# --- error hygiene and crash recovery -----------------------------------------------------
+
+
+def test_extra_field_names_are_not_echoed(make_env: MakeEnv) -> None:
+    hostile = "SECRET-TOKEN-in-a-key"
+    bad = GatewayResponse(
+        hypotheses=[{"summary": "ok", "evidence_ids": ["ev-x"], hostile: 1}],
+        action={"action": "rollback_deployment", "scope": "synthetic-checkout-api"},
+    )
+    env = make_env(gateway=gateway_returning(bad))
+    env.flow.start(RUN)
+    assert_failed_closed(env)
+    report = env.flow.report(RUN)
+    assert report is not None
+    assert report["error"] == "ValidationError: <unexpected field>"
+    assert hostile not in json.dumps(report)
+    assert all(hostile not in d for _, d in env.store.audit_events(RUN))
+
+
+def test_reported_validation_locations_are_capped(make_env: MakeEnv) -> None:
+    bad = GatewayResponse(
+        hypotheses=[{f"k{i}": 1 for i in range(50)}],
+        action={"action": "rollback_deployment", "scope": "synthetic-checkout-api"},
+    )
+    env = make_env(gateway=gateway_returning(bad))
+    env.flow.start(RUN)
+    report = env.flow.report(RUN)
+    assert report is not None
+    assert len(report["error"]) < 200
+
+
+def test_unexpected_exception_fails_the_run_with_class_name_only(make_env: MakeEnv) -> None:
+    hostile = "SECRET-TOKEN-in-an-exception"
+
+    class Boom:
+        def propose(self, evidence: list[dict[str, Any]]) -> GatewayResponse:
+            raise KeyError(hostile)
+
+    env = make_env(gateway=Boom())
+    env.flow.start(RUN)
+    assert_failed_closed(env)
+    report = env.flow.report(RUN)
+    assert report is not None and report["error"] == "KeyError"
+    assert all(hostile not in d for _, d in env.store.audit_events(RUN))
+
+
+def test_unlisted_exception_type_also_fails_closed(make_env: MakeEnv) -> None:
+    class Boom:
+        def propose(self, evidence: list[dict[str, Any]]) -> GatewayResponse:
+            raise RuntimeError("SECRET-TOKEN")
+
+    env = make_env(gateway=Boom())
+    assert env.flow.start(RUN) == "failed"
+    report = env.flow.report(RUN)
+    assert report is not None and report["error"] == "RuntimeError"
+
+
+def test_cancel_of_unknown_run_is_refused_without_an_audit_row(make_env: MakeEnv) -> None:
+    env = make_env()
+    assert env.flow.cancel("no-such-run") == "unknown"
+    assert env.flow.cancel("no-such-run") == "unknown"
+    assert env.store.audit_events("no-such-run") == []
+
+
+def test_cancel_is_the_recovery_for_a_run_that_died_mid_run(make_env: MakeEnv) -> None:
+    class Crash(BaseException):  # not an Exception: models a process that dies mid-node
+        pass
+
+    class Dies:
+        def propose(self, evidence: list[dict[str, Any]]) -> GatewayResponse:
+            raise Crash
+
+    first = make_env(gateway=Dies())
+    try:
+        first.flow.start(RUN)
+    except Crash:
+        pass
+    second = make_env()
+    assert second.flow.status(RUN) == "running"
+    assert second.flow.resume(RUN) == "running"  # resume refuses a run that is not waiting
+    assert second.flow.cancel(RUN) == "cancelled"
+    assert second.store.write_count() == 0
+    assert second.store.approval_status(RUN) in (None, "pending")  # never granted
+    report = second.flow.report(RUN)
+    assert report is not None and report["status"] == "cancelled"

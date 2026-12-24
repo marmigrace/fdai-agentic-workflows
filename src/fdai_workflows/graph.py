@@ -6,7 +6,6 @@ The human decision is never read from the resume payload or from any tool output
 
 from __future__ import annotations
 
-import re
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -20,7 +19,13 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 from pydantic import ValidationError
 
-from .models import ALLOWED_ACTIONS, ALLOWED_SCOPES, Hypothesis, ProposedAction
+from .models import (
+    ALLOWED_ACTIONS,
+    ALLOWED_SCOPES,
+    MODEL_FIELD_NAMES,
+    Hypothesis,
+    ProposedAction,
+)
 from .store import AgentPort, ApprovalError, Clock, Store, utc_now
 from .stubs import EvalSink, MemoryEvalSink, ModelGateway, StubGateway
 from .tools import Limits, RawTool, SyntheticTools, ToolError, ToolRunner
@@ -56,8 +61,15 @@ class Deps:
     tools: dict[str, RawTool] | None = None  # override for fault-injection tests
 
 
+UNEXPECTED_FIELD = "<unexpected field>"
+MAX_REPORTED_LOCATIONS = 5
+
+
 def _safe_loc(loc: tuple[int | str, ...]) -> str:
-    return re.sub(r"[^A-Za-z0-9_.]", "?", ".".join(str(p) for p in loc))[:40]
+    """Name only our own model fields and list positions. Any other key may be hostile."""
+    if all(isinstance(p, int) or p in MODEL_FIELD_NAMES for p in loc):
+        return ".".join(str(p) for p in loc)
+    return UNEXPECTED_FIELD
 
 
 def open_checkpointer(path: Path) -> SqliteSaver:
@@ -83,9 +95,12 @@ def build_graph(deps: Deps, checkpointer: SqliteSaver) -> Any:
                 # Field locations only: never echo input values (they may be hostile or secret).
                 locs = sorted({_safe_loc(e["loc"]) for e in exc.errors(
                     include_input=False, include_context=False, include_url=False)})
-                return {"status": "failed", "error": f"ValidationError: {', '.join(locs)}"}
-            except (ToolError, ApprovalError, ValueError, KeyError) as exc:
+                shown = ", ".join(locs[:MAX_REPORTED_LOCATIONS])
+                return {"status": "failed", "error": f"ValidationError: {shown}"}
+            except (ToolError, ApprovalError) as exc:  # our own messages, safe to keep
                 return {"status": "failed", "error": f"{type(exc).__name__}: {exc}"}
+            except Exception as exc:  # anything else: class name only, text may hold secrets
+                return {"status": "failed", "error": type(exc).__name__}
 
         return run
 

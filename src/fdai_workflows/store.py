@@ -140,8 +140,10 @@ class Store:
         return None if row is None else str(row["status"])
 
     def cancel(self, run_id: str) -> bool:
-        """Cancel a run that is not finished. Returns False (and audits) if refused."""
+        """Cancel a run that is not finished. False if refused; unknown ids are not audited."""
         with self._tx() as db:
+            if db.execute("SELECT 1 FROM runs WHERE run_id=?", (run_id,)).fetchone() is None:
+                return False
             changed = db.execute(
                 "UPDATE runs SET status='cancelled' WHERE run_id=? "
                 "AND status NOT IN ('completed','failed','denied','cancelled')",
@@ -157,10 +159,6 @@ class Store:
                 "SELECT event, detail FROM audit WHERE run_id=? ORDER BY seq", (run_id,)
             ).fetchall()
         return [(str(r["event"]), str(r["detail"])) for r in rows]
-
-    def record_audit(self, run_id: str, event: str, detail: str = "") -> None:
-        with self._tx() as db:
-            self._audit(db, run_id, event, detail)
 
     def service_version(self, target: str = SEED_TARGET) -> str:
         with self._tx() as db:
@@ -333,9 +331,3 @@ class AgentPort:
 
     def run_status(self, run_id: str) -> str | None:
         return self._store.run_status(run_id)
-
-    def record_audit(self, run_id: str, event: str, detail: str = "") -> None:
-        self._store.record_audit(run_id, event, detail)
-
-    def service_version(self) -> str:
-        return self._store.service_version()

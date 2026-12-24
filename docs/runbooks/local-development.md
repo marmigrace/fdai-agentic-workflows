@@ -34,7 +34,9 @@ Other outcomes:
 - `reject run-1 --approver test-approver-a --fingerprint <from show>`, then `resume`: status `denied`, no write.
 - Wait past `--ttl` seconds, then `resume`: status `denied` (expired), no write.
 - `cancel run-1` at any time before the write: status `cancelled`, no write.
-- `resume` or `start` on a finished run changes nothing. `cancel` on a finished run is refused and audited.
+- `resume` or `start` on a finished run changes nothing. `cancel` on a finished run is refused and audited; `cancel` on an unknown run id is refused without an audit row.
+- If a process dies mid-run, the run stays `running` and `resume` refuses it. Run `cancel` to close it. Check `applied_writes` first: after a crash between the write and the checkpoint the cancelled report shows no execution although one write exists.
+- The run lock uses `fcntl`, so the CLI runs on macOS and Linux only.
 - A wrong fingerprint is refused with exit code 2.
 - Time spent waiting for the approval does not count against the 60 s run limit.
 - An approver id outside the fixed test list is refused with exit code 2.

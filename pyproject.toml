@@ -9,7 +9,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "ruff", "mypy"]
+dev = ["pytest", "ruff", "mypy", "pip-audit==2.10.1"]
 
 [project.scripts]
 fdai-workflow = "fdai_workflows.cli:main"

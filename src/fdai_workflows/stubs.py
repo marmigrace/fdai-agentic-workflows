@@ -6,9 +6,7 @@ Stubs are deterministic, make no network calls and are labelled simulated.
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any, Protocol
 
 from .models import Hypothesis, ProposedAction
@@ -67,13 +65,3 @@ class MemoryEvalSink:
     def record(self, run_id: str, metrics: dict[str, Any]) -> None:
         self.records.append((run_id, metrics))
 
-
-class JsonlEvalSink:
-    """Appends simulated results as JSON lines. Holds no prompt or completion text."""
-
-    def __init__(self, path: Path) -> None:
-        self._path = path
-
-    def record(self, run_id: str, metrics: dict[str, Any]) -> None:
-        with self._path.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps({"run_id": run_id, "simulated": True, **metrics}) + "\n")

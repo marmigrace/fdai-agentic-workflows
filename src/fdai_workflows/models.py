@@ -52,6 +52,11 @@ class ProposedAction(BaseModel):
         return hashlib.sha256(body.encode()).hexdigest()
 
 
+MODEL_FIELD_NAMES = frozenset(
+    name for model in (ToolResult, Hypothesis, ProposedAction) for name in model.model_fields
+)
+
+
 @dataclass(frozen=True)
 class Principal:
     """Test-only identity. `kind` is asserted by the caller, not authenticated."""
