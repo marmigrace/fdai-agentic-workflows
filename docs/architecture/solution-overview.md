@@ -3,8 +3,34 @@
 ## Goal and first slice
 A resumable IT latency investigation gathers evidence from simulated read-only tools, forms hypotheses, proposes a remediation, waits for human approval, and verifies the result. Initial acceptance is a synthetic scenario with process restart and a proof that unapproved writes cannot run.
 
-## Architecture
-FastAPI owns run/approval/report APIs; a deterministic LangGraph graph coordinates typed application services; PostgreSQL stores checkpoints, transitions, tool results, approval records, and idempotency state. Mock metrics/log/deployment/runbook/ticket services support local demo. Next.js review UI is optional for the first slice.
+## Status
+Implemented and mock-tested (FDAI-04): the LangGraph graph, SQLite checkpoint and approval store, synthetic tools, local CLI. Planned, not built: FastAPI run/approval/report API (the [OpenAPI contract](../../contracts/openapi.yaml) is unchanged and not served), OpenTelemetry, Compose services, Next.js UI, PostgreSQL (not approved).
+
+## Architecture (implemented)
+```text
+start -> collect_evidence -> hypothesise -> request_approval -> await_approval -> execute -> verify -> finish
+              |                 |                                  (interrupt)       |
+              +---- any failure, limit, refusal or cancel ---------------------------+--> finish
+```
+- `graph.py`: routing only. Nodes call code-side checks and fail closed (`failed`, `denied`, `cancelled`).
+- `tools.py`: allow-list of four read-only tools, schema validation (mirrors `contracts/tool-result.schema.json`), call, retry and time bounds. Tool output is data, never instructions.
+- `store.py`: SQLite tables for runs, approvals, audit, mock service and applied writes. `AgentPort` is the only surface the graph gets. It can request an approval and ask to execute, but it cannot grant or reject one.
+- `stubs.py`: local replacements for FDAI-01 and FDAI-02 (below).
+- LangGraph `SqliteSaver` stores checkpoints in the same SQLite file, so a new process resumes at the pending approval.
+
+## Approval boundary
+1. The agent proposes one action. Code checks it against a fixed action and scope allow-list, then stores a pending request bound to a SHA-256 fingerprint of action and scope, with an idempotency key.
+2. A human decision (`Store.decide`) needs a `human` principal on a fixed approver list, the matching fingerprint and scope, and a lifetime of 1 to 900 seconds. A decision is final.
+3. `Store.execute_approved` runs in one `BEGIN IMMEDIATE` transaction. It checks run not cancelled, fingerprint, status `granted`, not expired, marks the approval `consumed`, inserts the idempotency key, then applies the mock write. Any failed check denies and writes an audit row.
+4. The `resume` value passed to the graph is ignored. Tool output and model output are never read as a decision.
+
+## Local stub interfaces (swap points)
+- `ModelGateway.propose(evidence) -> GatewayResponse` stands in for the FDAI-01 gateway. The output is untrusted and validated (schema, allow-list, evidence ids, cost bound). `StubGateway` is rule-based.
+- `EvalSink.record(run_id, metrics)` stands in for FDAI-02. Records are labelled `simulated`. `MemoryEvalSink` and `JsonlEvalSink` exist. No prompt or completion text is recorded.
+When the FDAI-01 and FDAI-02 contract versions are merged, implement these two Protocols against them. The workflow code does not change.
 
 ## Safety and operations
-Write execution is gated by a persisted, unexpired approval matching action and scope, approver identity, and idempotency key. Bound steps, model calls, retries, duration and cost. Persist errors as state, support cancellation, and make replay non-mutating. Use Entra ID and managed identity only in deployed environments; no production credentials. Synthetic data only.
+Steps (graph recursion limit), tool calls, tool retries, tool timeout, run duration and model cost units are bounded; exceeding any of them fails closed. Errors persist as state and as audit rows. Cancellation stops the action. Replay of a finished run does not mutate. Entra ID and managed identity remain the plan for deployed environments; none is used here. Synthetic data only.
+
+## Single-agent baseline
+The graph is one deterministic supervisor with no specialist agents. The optional multi-agent comparison from the issue is not built.
