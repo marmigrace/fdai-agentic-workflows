@@ -6,10 +6,9 @@
 <h1 align="center">Agentic Workflows</h1>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/lab-Forward--Deployed%20AI-2B6A8F?style=flat-square" alt="Forward-Deployed AI Lab">
-  <img src="https://img.shields.io/badge/status-first%20slice%2C%20mock--tested-B26B00?style=flat-square" alt="Status: first slice, mock-tested">
-  <img src="https://img.shields.io/badge/data-synthetic%20only-A0473A?style=flat-square" alt="Data: synthetic only">
-  <img src="https://img.shields.io/badge/project-Agentic%20Workflows-5B6773?style=flat-square" alt="Project: Agentic Workflows">
+  <img src="https://img.shields.io/badge/lab-Forward--Deployed%20AI-14202B?style=flat-square" alt="Forward-Deployed AI Lab">
+  <img src="https://img.shields.io/badge/status-first%20slice%2C%20mock--tested-2B6A8F?style=flat-square" alt="Status: first slice, mock-tested">
+  <img src="https://img.shields.io/badge/data-synthetic%20only-5B6773?style=flat-square" alt="Data: synthetic only">
 </p>
 
 **Agents that investigate, and that need a human yes before they touch production.**
@@ -144,7 +143,7 @@ Report a suspected vulnerability privately, as [SECURITY.md](SECURITY.md) descri
 
 The code and documentation are released under the [MIT License](LICENSE).
 
-The artwork is not. The portrait (`assets/readme/avatar.png`, and where it appears in the two hero banners) and the dog sticker (`assets/readme/obie-and-yuki.png`) are all rights reserved, so please leave them out of anything you reuse.
+The artwork is not. The portrait (`assets/readme/avatar.png`, and where it appears in the two hero banners) and the picture of the dogs (`assets/readme/obie-and-yuki.jpg`) are all rights reserved, so please leave them out of anything you reuse.
 
 ## Part of the Forward-Deployed AI Lab
 
@@ -164,6 +163,9 @@ Nine small, honest projects that show how AI gets deployed inside an enterprise:
 
 ---
 
-<p align="center"><img src="assets/readme/obie-and-yuki.png" width="120" alt="Cartoon sticker of two long-haired dachshunds peeking over a laptop that shows a green tick: Yuki, cream with red speckles, on the left and Obie, black and tan, on the right. AI-generated with Gemini."><br><sub>Code review by Yuki (left) and Obie (right). Their approval process is mostly snacks. Illustration AI-generated with Gemini.</sub></p>
+<p align="center">
+  <img src="assets/readme/obie-and-yuki.jpg" width="420" alt="Watercolour: Yuki, cream with red speckles, sits and decides while Obie, black and tan, holds a paw above a big blue button.">
+  <br><sub>Obie is ready to press it. Yuki hasn't said yes. Illustration AI-generated with Gemini.</sub>
+</p>
 
 <p align="center"><a href="https://github.com/marmigrace"><img src="assets/readme/avatar.png" height="120" alt="Marmi's avatar, a marker caricature"></a><br><sub>Built by <a href="https://github.com/marmigrace">Marmi</a>: AI does the heavy lifting, plain code says pass or fail, and a person signs off.</sub></p>
