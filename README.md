@@ -14,23 +14,25 @@
 
 **Agents that investigate, and that need a human yes before they touch production.**
 
-It's heading towards durable, auditable agent workflows that an operations team could let near production. Agents can be as clever as they like. In production, they ask first.
+**Status:** Active. The first slice works locally: it investigates a synthetic latency alert, proposes one action and waits for a person to approve it before a simulated write runs. The tools are simulated, and the model and the link to the evaluation project are stubs. There is no API, UI, real sign-in or deployment.
 
-**Status:** Active. The first slice (FDAI-04) is implemented and tested against simulated tools only. The API, UI, OpenTelemetry and deployment are still a proposal. The gateway (FDAI-01) and evaluation (FDAI-02) interfaces are local stubs.
+The target organisation is `forward-deployed-ai-lab` and the current owner is `marmigrace`.
 
-The target organisation is `forward-deployed-ai-lab` and the current owner is `marmigrace`. Sections marked planned are not built.
+*Where it's heading:* durable, auditable agent workflows that an operations team could let near production. Agents can be as clever as they like. In production, they ask first.
 
 ## Contents
 
 - [Why this exists](#why-this-exists)
-- [How it will work](#how-it-will-work)
+- [How it works](#how-it-works)
 - [Guardrails](#guardrails)
 - [Stack](#stack)
 - [Roadmap](#roadmap)
 - [Getting started](#getting-started)
 - [Repository map](#repository-map)
 - [Under the hood](#under-the-hood)
+- [Checks](#checks)
 - [Contributing](#contributing)
+- [Security](#security)
 - [Licence](#licence)
 - [Part of the Forward-Deployed AI Lab](#part-of-the-forward-deployed-ai-lab)
 
@@ -38,74 +40,96 @@ The target organisation is `forward-deployed-ai-lab` and the current owner is `m
 
 Agents that can act on production are one hallucination away from an outage. Most demos skip the hard parts: what happens when the process dies halfway, who approved the change and how you prove an unapproved write could not have run.
 
-This project makes those hard parts the product. A deterministic LangGraph graph drives the investigation and a SQLite checkpoint store saves every step. A write executes only against a persisted, unexpired, single-use approval that matches the exact action and scope. The approver and idempotency key are recorded with it. PostgreSQL is not approved for this slice.
+This project makes those hard parts the product. Each step is saved, so a run can wait for approval and carry on in a new process. A write runs only with a recorded approval that matches the exact action and scope, hasn't expired and hasn't been used.
 
-## How it will work
+## How it works
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./docs/diagrams/readme-flow-dark.excalidraw.svg">
   <img alt="Flow from left to right: a synthetic latency alert, then evidence collected read-only and simulated, then hypotheses formed, then one action proposed, then a person's approval recorded, then the action runs once, is verified and is reported." src="./docs/diagrams/readme-flow-light.excalidraw.svg">
 </picture>
 
-The first slice resumes a synthetic latency investigation after restart and collects mocked metrics, logs, deployments and runbooks. It proposes one action and the tests show that the mock write cannot run without a valid approval record. All of it is simulated: no real writes, identities, models or cloud.
+The diagram shows the full design. This is what exists today:
+
+| Step | Today | Planned |
+|---|---|---|
+| Start | From the command line, with a synthetic alert | An API |
+| Collect evidence | Four simulated read-only tools: metrics, logs, deployments and runbooks | Production integrations, each reviewed separately |
+| Form hypotheses and propose | A rule-based stub in place of a model | A model, reached through the [AI Gateway](https://github.com/marmigrace/fdai-ai-gateway) project |
+| Approve | On the command line, by a name on a fixed test list | Approvers who sign in, and an approval screen |
+| Act and verify | One simulated rollback, run once, then checked | |
+| Save state | LangGraph checkpoints, approvals and an audit trail in one SQLite file | |
+| Evaluate | A stub that keeps simulated results in memory | The [LLM Evaluation](https://github.com/marmigrace/fdai-llm-evaluation) project |
 
 ## Guardrails
 
-- All tools are simulated and data is synthetic, with no production integrations.
-- Writes are gated by a persisted approval matching action, scope, approver and idempotency key.
-- Steps, model calls, retries, duration and cost are bounded.
-- Errors persist as state. Cancellation is supported and replay is non-mutating.
-- Entra ID and managed identity only in deployed environments, with no production credentials.
+- All tools are simulated and all data is synthetic. There are no production integrations.
+- The agent can ask for an approval. It has no way to grant one.
+- An approval covers one run, one action and one scope. It expires and works once.
+- The approver's name is checked against a fixed list. It isn't authentication, so it doesn't prove who approved.
+- Anyone who can write to the SQLite file can change its approvals and audit trail.
+- Steps, tool calls, retries, run time and model cost are limited. Going over a limit stops the run.
+- Resuming a finished run changes nothing.
 
 ## Stack
 
-Implemented: Python 3.12, uv with a pinned lockfile, LangGraph with SQLite checkpoints, Pydantic models, a small local CLI, pytest, Ruff and mypy.
+**In use:** Python 3.12, uv, LangGraph with SQLite checkpoints, Pydantic, pytest, Ruff and mypy.
 
-Planned and not built: FastAPI, OpenTelemetry, Docker Compose services and Next.js (approval UI only). PostgreSQL is not approved.
+**Planned:** FastAPI, OpenTelemetry, Docker Compose services, Entra ID, managed identity, Bicep and Next.js for the approval screen. PostgreSQL is not approved.
 
 ## Roadmap
 
-| | Milestone |
-|---|---|
-| **M1** | Review architecture and contracts |
-| **M2** | Local development and quality gates |
-| **M3** | First vertical slice (after M1 review) |
-| **M4** | Evaluation and deployment |
+| | Milestone | State |
+|---|---|---|
+| **M1** | Architecture, approval boundary, contracts, threat model and ADRs | Written. The ADRs are still marked Proposed |
+| **M2** | Local development and quality gates | CI, the runbook and SQLite checkpoints are built. Compose services are planned |
+| **M3** | First slice: evidence, approval, one simulated write, restart and replay | Built, run from the command line. The API is planned |
+| **M4** | Scenario evaluation, telemetry, Bicep and an optional UI | Planned. The run limits are already built |
 
 The full breakdown is in the [milestones](docs/roadmap/milestones.md).
 
 ## Getting started
 
-Needs Python 3.12 and [uv](https://docs.astral.sh/uv/). Run the whole slice locally with synthetic data:
+You need macOS or Linux, and [uv](https://docs.astral.sh/uv/). It installs Python 3.12 and the pinned dependencies for you. After that, the slice runs offline with synthetic data.
+
+Start a run, then look at what it wants to do:
 
 ```sh
 uv sync --all-extras
-uv run fdai-workflow --db .fdai/w.db start run-1     # stops at awaiting_approval
-uv run fdai-workflow --db .fdai/w.db show run-1      # copy the fingerprint
-uv run fdai-workflow --db .fdai/w.db approve run-1 --approver test-approver-a --fingerprint <fingerprint>
-uv run fdai-workflow --db .fdai/w.db resume run-1    # runs the mock write once, verifies
-uv run fdai-workflow --db .fdai/w.db report run-1
+uv run fdai-workflow start run-1
+uv run fdai-workflow show run-1
 ```
 
-The [runbook](docs/runbooks/local-development.md) covers rejection, expiry, cancellation and cleanup. Checks: `python3 scripts/check.py`.
+The run stops at `awaiting_approval`. If you resume it now, it stays there and nothing is written.
 
-The standard targets are `make bootstrap`, `make lint`, `make typecheck`, `make test`, `make test-integration`, `make up`, `make down`, `make build` and `make security-scan`.
+To approve the action, copy the fingerprint from the `show` output in place of `<fingerprint>`:
+
+```sh
+uv run fdai-workflow approve run-1 --approver test-approver-a --fingerprint <fingerprint>
+uv run fdai-workflow resume run-1
+uv run fdai-workflow report run-1
+```
+
+The approval lasts five minutes. The report shows the evidence, the action and the check that latency recovered.
+
+Each command is a new process. The state is kept in `.fdai/workflow.db`, which Git ignores. The [local development runbook](docs/runbooks/local-development.md) covers rejection, expiry, cancellation and cleanup.
 
 ## Repository map
 
 | Read | Why |
 |---|---|
+| [`src/fdai_workflows/`](src/fdai_workflows/) and [`tests/`](tests/) | The workflow, the approval store, the command line and their tests |
 | [Solution overview](docs/architecture/solution-overview.md) | Goal, components, data flow and boundaries |
 | [Architecture decisions](docs/adr/) | Language, persistence, deployment, observability, contracts |
-| Contracts | [`openapi.yaml`](contracts/openapi.yaml), [`tool-result.schema.json`](contracts/tool-result.schema.json) |
+| Contracts | [`tool-result.schema.json`](contracts/tool-result.schema.json), which the tool results follow, and [`openapi.yaml`](contracts/openapi.yaml), a proposal that isn't served yet |
 | [Threat model](docs/threat-model/README.md) | Trust boundaries and risks |
 | [Case study requirements](docs/case-study/README.md) | What a published case study must show |
-| Runbooks | [local development](docs/runbooks/local-development.md) |
+| [Local development](docs/runbooks/local-development.md) | How to run the slice, and its limits |
 | [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md) | How to propose changes and report issues |
 
 ## Under the hood
 
-Five design decisions are already written down as proposed ADRs:
+Five design decisions are written down as proposed ADRs. Some describe parts that aren't built yet. The persistence decision has an approved amendment: the first slice uses SQLite, and moving to PostgreSQL needs a new decision:
 
 | Decision | What was chosen |
 |---|---|
@@ -115,19 +139,29 @@ Five design decisions are already written down as proposed ADRs:
 | [Observability](docs/adr/0004-observability.md) | Use OpenTelemetry and structured logs with trace/run/evidence IDs, tool status, timing, and usage |
 | [API and tool contracts](docs/adr/0005-contracts.md) | Publish OpenAPI 3.1 and JSON Schema/Pydantic contracts |
 
-The quality gates already in `.github/workflows/` are CI, CodeQL code scanning, container image scanning and a release workflow. Most jobs only do real work once code exists. A dev container, Docker Compose file and `.env.example` are ready for local development.
+## Checks
+
+```sh
+python3 scripts/check.py
+```
+
+This checks local Markdown links, lint, types and tests. CI repeats the lint, type and test steps on every pull request, and adds a dependency audit and a secret scan. CodeQL and container scanning are started by hand.
 
 ## Contributing
 
-Changes start with an issue. Open a pull request that closes it, and run `make lint typecheck test` before you push. Read [AGENTS.md](AGENTS.md) for the agent instructions and [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution rules. To report a suspected vulnerability, follow [SECURITY.md](SECURITY.md).
+This is a solo-maintained repository. Raise an issue first, then open a pull request that closes it. Read [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md) before you start.
+
+## Security
+
+Report a suspected vulnerability privately, as [SECURITY.md](SECURITY.md) describes.
 
 ## Licence
 
-No licence is granted. All rights reserved.
+Released under the [MIT License](LICENSE).
 
 ## Part of the Forward-Deployed AI Lab
 
-Nine small, honest projects that show how AI gets deployed inside an enterprise.
+Nine small, honest projects that show how AI gets deployed inside an enterprise: governed, measured and safe to run.
 
 | | Project | What it shows |
 |---|---|---|
