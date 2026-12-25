@@ -16,8 +16,6 @@
 
 **Status:** Active. The first slice works locally: it investigates a synthetic latency alert, proposes one action and waits for a person to approve it before a simulated write runs. The tools are simulated, and the model and the link to the evaluation project are stubs. There is no API, UI, real sign-in or deployment.
 
-The target organisation is `forward-deployed-ai-lab` and the current owner is `marmigrace`.
-
 *Where it's heading:* durable, auditable agent workflows that an operations team could let near production. Agents can be as clever as they like. In production, they ask first.
 
 ## Contents
@@ -29,7 +27,6 @@ The target organisation is `forward-deployed-ai-lab` and the current owner is `m
 - [Roadmap](#roadmap)
 - [Getting started](#getting-started)
 - [Repository map](#repository-map)
-- [Under the hood](#under-the-hood)
 - [Checks](#checks)
 - [Contributing](#contributing)
 - [Security](#security)
@@ -120,24 +117,12 @@ Each command is a new process. The state is kept in `.fdai/workflow.db`, which G
 |---|---|
 | [`src/fdai_workflows/`](src/fdai_workflows/) and [`tests/`](tests/) | The workflow, the approval store, the command line and their tests |
 | [Solution overview](docs/architecture/solution-overview.md) | Goal, components, data flow and boundaries |
-| [Architecture decisions](docs/adr/) | Language, persistence, deployment, observability, contracts |
+| [Architecture decisions](docs/adr/) | Proposed decisions on language, persistence, deployment, observability and contracts |
 | Contracts | [`tool-result.schema.json`](contracts/tool-result.schema.json), which the tool results follow, and [`openapi.yaml`](contracts/openapi.yaml), a proposal that isn't served yet |
 | [Threat model](docs/threat-model/README.md) | Trust boundaries and risks |
 | [Case study requirements](docs/case-study/README.md) | What a published case study must show |
 | [Local development](docs/runbooks/local-development.md) | How to run the slice, and its limits |
 | [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md) | How to propose changes and report issues |
-
-## Under the hood
-
-Five design decisions are written down as proposed ADRs. Some describe parts that aren't built yet. The persistence decision has an approved amendment: the first slice uses SQLite, and moving to PostgreSQL needs a new decision:
-
-| Decision | What was chosen |
-|---|---|
-| [Language and orchestration](docs/adr/0001-language-framework.md) | Choose Python 3.12, FastAPI, Pydantic and LangGraph |
-| [Persistence](docs/adr/0002-persistence.md) | Use PostgreSQL 16+ for durable checkpoints, run state, approvals and audit records |
-| [Deployment](docs/adr/0003-deployment.md) | Docker/Compose for local simulated services |
-| [Observability](docs/adr/0004-observability.md) | Use OpenTelemetry and structured logs with trace/run/evidence IDs, tool status, timing, and usage |
-| [API and tool contracts](docs/adr/0005-contracts.md) | Publish OpenAPI 3.1 and JSON Schema/Pydantic contracts |
 
 ## Checks
 
