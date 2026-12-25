@@ -3,6 +3,7 @@ name = "fdai-agentic-workflows"
 version = "0.1.0"
 description = "Durable, governed agent workflow with explicit human approval (synthetic, local only)"
 requires-python = ">=3.12,<3.13"
+license = "MIT"
 dependencies = [
     "langgraph",
     "langgraph-checkpoint-sqlite",
