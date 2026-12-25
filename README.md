@@ -7,7 +7,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/lab-Forward--Deployed%20AI-2B6A8F?style=flat-square" alt="Forward-Deployed AI Lab">
-  <img src="https://img.shields.io/badge/status-proposal%2C%20no%20code%20yet-B26B00?style=flat-square" alt="Status: proposal, no code yet">
+  <img src="https://img.shields.io/badge/status-first%20slice%2C%20mock--tested-B26B00?style=flat-square" alt="Status: first slice, mock-tested">
   <img src="https://img.shields.io/badge/data-synthetic%20only-A0473A?style=flat-square" alt="Data: synthetic only">
   <img src="https://img.shields.io/badge/project-Agentic%20Workflows-5B6773?style=flat-square" alt="Project: Agentic Workflows">
 </p>
@@ -16,16 +16,16 @@
 
 It's heading towards durable, auditable agent workflows that an operations team could let near production. Agents can be as clever as they like. In production, they ask first.
 
-**Status:** Active. The architecture and contracts are a proposal and nothing is implemented yet.
+**Status:** Active. The first slice (FDAI-04) is implemented and tested against simulated tools only. The API, UI, OpenTelemetry and deployment are still a proposal. The gateway (FDAI-01) and evaluation (FDAI-02) interfaces are local stubs.
 
-The target organisation is `forward-deployed-ai-lab` and the current owner is `marmigrace`. Everything below is a plan.
+The target organisation is `forward-deployed-ai-lab` and the current owner is `marmigrace`. Sections marked planned are not built.
 
 ## Contents
 
 - [Why this exists](#why-this-exists)
 - [How it will work](#how-it-will-work)
 - [Guardrails](#guardrails)
-- [Planned stack](#planned-stack)
+- [Stack](#stack)
 - [Roadmap](#roadmap)
 - [Getting started](#getting-started)
 - [Repository map](#repository-map)
@@ -38,7 +38,7 @@ The target organisation is `forward-deployed-ai-lab` and the current owner is `m
 
 Agents that can act on production are one hallucination away from an outage. Most demos skip the hard parts: what happens when the process dies halfway, who approved the change and how you prove an unapproved write could not have run.
 
-This project makes those hard parts the product. A deterministic LangGraph graph will drive the investigation and PostgreSQL will checkpoint every step. A write will execute only against a persisted, unexpired approval that matches the action, scope, approver and idempotency key.
+This project makes those hard parts the product. A deterministic LangGraph graph drives the investigation and a SQLite checkpoint store saves every step. A write executes only against a persisted, unexpired, single-use approval that matches the exact action and scope. The approver and idempotency key are recorded with it. PostgreSQL is not approved for this slice.
 
 ## How it will work
 
@@ -47,7 +47,7 @@ This project makes those hard parts the product. A deterministic LangGraph graph
   <img alt="Flow from left to right: a synthetic latency alert, then evidence collected read-only and simulated, then hypotheses formed, then one action proposed, then a person's approval recorded, then the action runs once, is verified and is reported." src="./docs/diagrams/readme-flow-light.excalidraw.svg">
 </picture>
 
-The first slice will resume a synthetic latency investigation after restart and collect mocked metrics, logs, deployments and runbooks. It will propose one action and prove that a write cannot execute without a valid approval record.
+The first slice resumes a synthetic latency investigation after restart and collects mocked metrics, logs, deployments and runbooks. It proposes one action and the tests show that the mock write cannot run without a valid approval record. All of it is simulated: no real writes, identities, models or cloud.
 
 ## Guardrails
 
@@ -57,9 +57,11 @@ The first slice will resume a synthetic latency investigation after restart and 
 - Errors persist as state. Cancellation is supported and replay is non-mutating.
 - Entra ID and managed identity only in deployed environments, with no production credentials.
 
-## Planned stack
+## Stack
 
-Python 3.12, FastAPI, LangGraph, PostgreSQL checkpoints, Pydantic tool contracts, OpenTelemetry, Docker Compose and Next.js (approval UI only).
+Implemented: Python 3.12, uv with a pinned lockfile, LangGraph with SQLite checkpoints, Pydantic models, a small local CLI, pytest, Ruff and mypy.
+
+Planned and not built: FastAPI, OpenTelemetry, Docker Compose services and Next.js (approval UI only). PostgreSQL is not approved.
 
 ## Roadmap
 
@@ -74,9 +76,20 @@ The full breakdown is in the [milestones](docs/roadmap/milestones.md).
 
 ## Getting started
 
-There's no code to run yet, so start by reading. The repository map links the architecture, ADRs, contracts, threat model and milestones. Review them before implementing.
+Needs Python 3.12 and [uv](https://docs.astral.sh/uv/). Run the whole slice locally with synthetic data:
 
-Once code lands, the standard targets are `make bootstrap`, `make lint`, `make typecheck`, `make test`, `make test-integration`, `make up`, `make down`, `make build` and `make security-scan`.
+```sh
+uv sync --all-extras
+uv run fdai-workflow --db .fdai/w.db start run-1     # stops at awaiting_approval
+uv run fdai-workflow --db .fdai/w.db show run-1      # copy the fingerprint
+uv run fdai-workflow --db .fdai/w.db approve run-1 --approver test-approver-a --fingerprint <fingerprint>
+uv run fdai-workflow --db .fdai/w.db resume run-1    # runs the mock write once, verifies
+uv run fdai-workflow --db .fdai/w.db report run-1
+```
+
+The [runbook](docs/runbooks/local-development.md) covers rejection, expiry, cancellation and cleanup. Checks: `python3 scripts/check.py`.
+
+The standard targets are `make bootstrap`, `make lint`, `make typecheck`, `make test`, `make test-integration`, `make up`, `make down`, `make build` and `make security-scan`.
 
 ## Repository map
 

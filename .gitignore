@@ -9,3 +9,10 @@ CLAUDE.local.md
 # Build output and IDE folders (baseline BL-17)
 __pycache__/
 *.pyc
+
+# Local workflow database and tool caches
+.fdai/
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/

@@ -1,2 +1,4 @@
 # ADR 0002: Persistence
 Status: Proposed. Use PostgreSQL 16+ for durable checkpoints, run state, approvals and audit records; SQLAlchemy 2/Alembic for schema evolution. Persist transitions before advancing; define replay/idempotency constraints in schema.
+
+Amendment (FDAI-04, owner decision 25 Dec 2026): the first slice uses SQLite, with the LangGraph SQLite checkpointer and the same file for approvals, audit and the mock service. PostgreSQL is not approved and SQLAlchemy/Alembic are not used. The approval table has a unique idempotency key and a one-way status change enforced in a single `BEGIN IMMEDIATE` transaction. Moving to PostgreSQL needs a new owner decision.
