@@ -34,9 +34,15 @@
 
 ## Why this exists
 
+I once taught a platform to notice when it had hung and restart itself. I was comfortable with that because it had one known problem and one known fix.
+
+An AI agent can come up with a fix nobody has seen before. That's useful when it's investigating and alarming when it has production access. So here the agent can suggest anything it likes, and a person says yes before it acts.
+
 Agents that can act on production are one hallucination away from an outage. Most demos skip the hard parts: what happens when the process dies halfway, who approved the change and how you prove an unapproved write could not have run.
 
 This project makes those hard parts the product. Each step is saved, so a run can wait for approval and carry on in a new process. A write runs only with a recorded approval that matches the exact action and scope, hasn't expired and hasn't been used.
+
+**What it shows:** human approval, saved state, and automation with limits.
 
 ## How it works
 
