@@ -35,7 +35,8 @@ Other outcomes:
 - Wait past `--ttl` seconds, then `resume`: status `denied` (expired), no write.
 - `cancel run-1` at any time before the write: status `cancelled`, no write.
 - `resume` or `start` on a finished run changes nothing. `cancel` on a finished run is refused and audited; `cancel` on an unknown run id is refused without an audit row.
-- If a process dies mid-run, the run stays `running` and `resume` refuses it. Run `cancel` to close it. Check `applied_writes` first: after a crash between the write and the checkpoint the cancelled report shows no execution although one write exists.
+- If a process dies after approval, the run still shows `awaiting_approval`. Run `resume`: it completes the run without a second write. Do not `cancel`: after a committed write, that records the run as cancelled with no execution although one write exists.
+- If a process dies before approval, the run stays `running` and `resume` refuses it. Run `cancel` to close it. Check `applied_writes` first.
 - The run lock uses `fcntl`, so the CLI runs on macOS and Linux only.
 - A wrong fingerprint is refused with exit code 2.
 - Time spent waiting for the approval does not count against the 60 s run limit.

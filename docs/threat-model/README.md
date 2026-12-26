@@ -20,7 +20,7 @@ Known gaps (not mitigated by this slice):
 - The SQLite file is not encrypted or access controlled. Anyone with write access to the file can edit approvals and the audit table.
 - Timed-out tool threads are abandoned, not killed.
 - Start, resume and cancel of one run are serialised by a local `fcntl` file lock. It is POSIX only (macOS, Linux), assumes one host and one filesystem, and is covered by thread and process tests. The store transaction, not the lock, is what keeps the write to one.
-- A run that dies mid-node stays `running`; `resume` refuses it. Recovery is `cancel`. If the write had committed but the checkpoint was lost, the cancelled report shows no execution although one write exists: check `applied_writes`.
+- A run that dies before approval stays `running`; `resume` refuses it. Recovery is `cancel`. A run that dies after approval still shows `awaiting_approval`; recovery is `resume`. Cancelling it after the write had committed records a cancelled run with no execution although one write exists: `cancel` does not check `applied_writes`.
 - A crash between the write and the checkpoint is handled by an `already applied` result on replay. This is tested by simulating the death, not by killing a process.
 - The run time limit is checked when each node starts, so a single slow node can overrun it.
 - Validation errors store only our own field names (at most 5); any other key shows as `<unexpected field>`. Unexpected exceptions store the class name only. Our own `ToolError` and `ApprovalError` text (tool names, limit messages) is stored as is.
